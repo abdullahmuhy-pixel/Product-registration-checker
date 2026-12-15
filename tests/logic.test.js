@@ -85,3 +85,8 @@ g=L.registerCheck({name:'Kettle X'},{found:true,name:'Kettle X',status:'Approved
 g=L.registerCheck({name:'Y'},{found:false},{},T3);a.equal(g.verdict,'not_found');
 a.equal(L.statusClass('Banned'),'bad');a.equal(L.statusClass('Bandage registered'),'active');
 console.log('za tests pass');
+const G={hostRe:/(^|\.)gsa\.gov\.gh$/,name:'GSA'};
+a.equal(L.qrCheckFor('https://verify.gsa.gov.gh/p/1',G).level,'ok');
+a.equal(L.qrCheckFor('https://gsa.gov.gh.evil.com/p',G).level,'bad');
+a.equal(L.qrCheckFor('XYZ',G).level,'warn');
+console.log('gh tests pass');

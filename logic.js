@@ -144,6 +144,17 @@
     return { level: 'bad', host, msg: `It links to ${host}, which is not a SON or government address. A copied or fake sticker often points somewhere else. Check it with the SONPAM app before you buy.` };
   }
 
+  // Generic version for other regulators' QR marks. o: {hostRe, name, app}
+  function qrCheckFor(txt, o) {
+    const t = String(txt || '').trim(), how = o.app ? `Confirm it with ${o.app}.` : `Confirm it on ${o.name}'s website.`;
+    if (!t) return { level: 'bad', host: '', msg: 'The QR code could not be read. Try a sharper, closer photo.' };
+    let u = null; try { u = new URL(t); } catch {}
+    if (!u || !/^https?:$/.test(u.protocol)) return { level: 'warn', host: '', msg: `This QR code holds text, not a web link. ${how}` };
+    const host = u.hostname.toLowerCase();
+    if (o.hostRe.test(host)) return { level: 'ok', host, msg: `It links to ${host}, which is ${o.name}'s own address. Check the page it opens matches this product.` };
+    return { level: 'bad', host, msg: `It links to ${host}, which is not ${o.name}'s address. Copied or fake marks often point somewhere else. ${how}` };
+  }
+
   // origin: 'local' | 'imported' | ''; marks: {pam, mancap, nis}; qr: result of qrInfo or null
   function sonCheck(origin, marks, qr) {
     const issues = [], notes = [];
@@ -355,6 +366,6 @@
       msg: typeName ? `${typeName}, registered in ${y}. Now check it on CIPC.` : `Registered in ${y}, entity type code ${type}. Now check it on CIPC.` };
   }
 
-  root.NafLogic = { normNRN, formatCheck, nameScore, statusClass, parseDate, compare, regulatorFor, qrInfo, sonCheck, luhnOk, imeiCheck, nccCheck, normCAC, cacCheck, addrScore, pcnCheck, normId, registerCheck, cipcParse };
+  root.NafLogic = { normNRN, formatCheck, nameScore, statusClass, parseDate, compare, regulatorFor, qrInfo, sonCheck, luhnOk, imeiCheck, nccCheck, normCAC, cacCheck, addrScore, pcnCheck, normId, registerCheck, cipcParse, qrCheckFor };
   if (typeof module !== 'undefined') module.exports = root.NafLogic;
 })(typeof window !== 'undefined' ? window : globalThis);

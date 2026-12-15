@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Product registration checker</title>
-<meta name="claude:search" content="A phone-first checker for product and business registrations in Nigeria and South Africa. You enter or photograph a registration number, look it up on the official register, then share the result so the app says whether it is valid, matches the product and what category it is under. Covers NAFDAC, SON, NCC, PCN and CAC in Nigeria, and SAHPRA, NRCS, ICASA, SAPC and CIPC in South Africa, in deep green bands with tabs per regulator.">
+<meta name="claude:search" content="A phone-first checker for product and business registrations in Nigeria, South Africa and Ghana. You enter or photograph a registration number, look it up on the official register, then share the result so the app says whether it is valid, matches the product and what category it is under. Covers NAFDAC, SON, NCC, PCN and CAC; SAHPRA, NRCS, ICASA, SAPC and CIPC; and FDA Ghana, GSA, NCA, the Pharmacy Council and ORC, in deep green bands with tabs per regulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -24,7 +24,7 @@ label{font-weight:700;font-size:14px;display:block;margin:14px 0 6px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body data-reg="nafdac" data-country="ng" data-zareg="sahpra">
+<body data-reg="nafdac" data-country="ng">
 
 <style>
 header{background:var(--band);color:#fff;padding:22px 0 30px}
@@ -45,9 +45,9 @@ header p{margin:0;color:#d8ece1;max-width:34em}
 .tabs button[aria-selected=true]{background:#fff;color:#0b3d2e}
 body:not([data-reg=nafdac]) .naf,body:not([data-reg=son]) .son,body:not([data-reg=ncc]) .ncc,body:not([data-reg=pcn]) .pcn,body[data-reg=pcn] .prod{display:none!important}
 .tabs button{flex-direction:column;gap:0;padding:8px 6px;line-height:1.2}.tabs small{font-weight:500;font-size:12px;opacity:.85}
-body[data-country=za] .ng,body:not([data-country=za]) .za{display:none!important}
-.zap{display:none}
-body[data-zareg=sahpra] .zap[data-p=sahpra]{display:block}body[data-zareg=nrcs] .zap[data-p=nrcs]{display:block}body[data-zareg=icasa] .zap[data-p=icasa]{display:block}body[data-zareg=sapc] .zap[data-p=sapc]{display:block}body[data-zareg=cipc] .zap[data-p=cipc]{display:block}
+body:not([data-country=ng]) .ng,body[data-country=ng] .gen{display:none!important}
+.zap{display:none}.zap.on{display:block}
+
 .country{display:inline-flex;gap:4px;background:#00000033;padding:4px;border-radius:99px;margin-top:16px}
 .country button{min-height:40px;padding:6px 16px;border-radius:99px;background:transparent;color:#d8ece1;font-size:15px}
 .country button[aria-pressed=true]{background:#ff6b4a;color:#1a0d08}
@@ -60,10 +60,11 @@ body[data-zareg=sahpra] .zap[data-p=sahpra]{display:block}body[data-zareg=nrcs] 
     <h1>Is this product properly registered?</h1>
     <p id="heroP">Check a product's NAFDAC registration, its SON certification marks, a phone's NCC approval, or whether a pharmacy is licensed.</p>
     <div class="country" role="group" aria-label="Country">
-      <button type="button" id="cNg" aria-pressed="true">Nigeria</button>
-      <button type="button" id="cZa" aria-pressed="false">South Africa</button>
+      <button type="button" id="cNg" data-cc="ng" aria-pressed="true">Nigeria</button>
+      <button type="button" id="cZa" data-cc="za" aria-pressed="false">South Africa</button>
+      <button type="button" id="cGh" data-cc="gh" aria-pressed="false">Ghana</button>
     </div>
-    <div class="tabs za" role="tablist" id="zaTabs"></div>
+    <div class="tabs gen" role="tablist" id="genTabs"></div>
     <div class="tabs ng" role="tablist">
       <button type="button" role="tab" id="tabNaf" aria-selected="true">NAFDAC<small>Food, drugs, cosmetics</small></button>
       <button type="button" role="tab" id="tabSon" aria-selected="false">SON<small>Electrical, building</small></button>
@@ -329,7 +330,7 @@ ul.list li{margin:6px 0}
   </div>
 </section>
 
-<div id="zaPanels" class="za"></div>
+<div id="genPanels" class="gen"></div>
 
 <section id="result" class="hide">
   <div class="verdict" id="verdict">
@@ -366,11 +367,11 @@ footer{padding:26px 0 40px;color:var(--soft);font-size:14px}
   </div>
 </section>
 </main>
-<footer><div class="wrap">This tool is independent and is not run by any regulator. A number that matches the register shows that the registration is real, not that this particular pack is genuine, because counterfeiters copy real numbers. Check seals, batch numbers and expiry dates too, and use NAFDAC's scratch-code check (MAS) on medicines that have one. <span class="ng">Report suspected fake food, drugs or cosmetics to NAFDAC on 0800-1-623322, fake SON marks to SON through son.gov.ng, and phone problems to NCC on 622.</span><span class="za">Report suspect medicines to SAHPRA, unsafe goods to the NRCS, and unregistered pharmacies to the South African Pharmacy Council.</span></div></footer>
+<footer><div class="wrap">This tool is independent and is not run by any regulator. A number that matches the register shows that the registration is real, not that this particular pack is genuine, because counterfeiters copy real numbers. Check seals, batch numbers and expiry dates too, and use NAFDAC's scratch-code check (MAS) on medicines that have one. <span class="ng">Report suspected fake food, drugs or cosmetics to NAFDAC on 0800-1-623322, fake SON marks to SON through son.gov.ng, and phone problems to NCC on 622.</span><span class="gen" id="genReport"></span></div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="logic.js"></script>
-<script src="za.js"></script>
+<script src="countries.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -689,7 +690,7 @@ $('#alertBtn').addEventListener('click', async () => {
   $('#alertBtn').disabled = true;
   try {
     const r = await sample(
-`Search the web for ${document.body.dataset.country === 'za' ? 'SAHPRA, NRCS, ICASA or National Consumer Commission' : 'NAFDAC, SON (Standards Organisation of Nigeria) or NCC'} public alerts, recalls or counterfeit warnings in ${document.body.dataset.country === 'za' ? 'South Africa' : 'Nigeria'} about "${name || 'this product'}"${label.nrn ? ' (NAFDAC No. ' + label.nrn + ')' : ''}. Prefer official regulator websites. Answer in 2 to 4 plain sentences: say whether any alert was found, what it warned about and its date. If nothing was found, say so plainly. Do not invent alerts.`,
+`Search the web for ${document.body.dataset.country === 'ng' ? 'NAFDAC, SON (Standards Organisation of Nigeria) or NCC' : Countries.list[document.body.dataset.country].regulators} public alerts, recalls or counterfeit warnings in ${document.body.dataset.country === 'ng' ? 'Nigeria' : Countries.list[document.body.dataset.country].name} about "${name || 'this product'}"${label.nrn ? ' (NAFDAC No. ' + label.nrn + ')' : ''}. Prefer official regulator websites. Answer in 2 to 4 plain sentences: say whether any alert was found, what it warned about and its date. If nothing was found, say so plainly. Do not invent alerts.`,
       { webSearch: true, modelTier: 'default' });
     box.textContent = '';
     const p = document.createElement('p'); p.style.margin = '0'; p.textContent = r.text; box.appendChild(p);
@@ -702,7 +703,7 @@ $('#alertBtn').addEventListener('click', async () => {
 $('#newBtn').addEventListener('click', () => {
   for (const id of ['#nrn', '#pname', '#maker', '#regText', '#mancapNo', '#imei', '#boxImei', '#nccText', '#coName', '#coNo', '#cacText', '#phName', '#phAddr', '#phPerson', '#pcnText']) $(id).value = '';
   pcnImg = null; $('#pcnThumb').textContent = '';
-  cacImg = null; $('#cacThumb').textContent = ''; if (window.ZaApp) ZaApp.resetZa(); delete $('#coName').dataset.edited;
+  cacImg = null; $('#cacThumb').textContent = ''; if (window.Countries && document.body.dataset.country !== 'ng') Countries.reset(); delete $('#coName').dataset.edited;
   nccImg = null; $('#nccThumb').textContent = ''; showImei();
   for (const id of ['#mPam', '#mMancap', '#mNis']) $(id).checked = false;
   document.querySelector('input[name=origin][value=""]').checked = true; qrRes = null; $('#qrStatus').classList.add('hide'); $('#route').classList.add('hide');
@@ -749,20 +750,21 @@ async function loadHist() {
   } catch {}
 }
 
-function hideScan() { $('#scanLbl').classList.add('hide'); for (const l of document.querySelectorAll('.zscan')) l.classList.add('hide'); }
-window.App = { render, shrink, canImages, sample: () => sample, setLast: (l, r) => { lastLabel = l; lastReg = r; } };
-const HERO = { ng: "Check a product's NAFDAC registration, its SON certification marks, a phone's NCC approval, or whether a pharmacy is licensed.",
-  za: 'Check South African medicines with SAHPRA, electrical goods with the NRCS, phones with ICASA, pharmacies with the SAPC and companies with CIPC.' };
+function hideScan() { if (window.App) App.noScan = true; $('#scanLbl').classList.add('hide'); for (const l of document.querySelectorAll('.zscan')) l.classList.add('hide'); }
+window.App = { render, shrink, canImages, decodeQR, sample: () => sample, setLast: (l, r) => { lastLabel = l; lastReg = r; } };
+const HERO_NG = "Check a product's NAFDAC registration, its SON certification marks, a phone's NCC approval, or whether a pharmacy is licensed.";
 function setCountry(c) {
+  if (c !== 'ng' && !(window.Countries && Countries.list[c])) c = 'ng';
   document.body.dataset.country = c;
-  $('#cNg').setAttribute('aria-pressed', c === 'ng'); $('#cZa').setAttribute('aria-pressed', c === 'za');
-  $('#heroP').textContent = HERO[c]; $('#result').classList.add('hide');
+  for (const b of document.querySelectorAll('.country button')) b.setAttribute('aria-pressed', b.dataset.cc === c);
+  $('#heroP').textContent = c === 'ng' ? HERO_NG : Countries.list[c].hero;
+  if (c !== 'ng') Countries.build(c);
+  $('#result').classList.add('hide');
   try { localStorage.setItem('pc-country', c); } catch {}
 }
-$('#cNg').addEventListener('click', () => setCountry('ng'));
-$('#cZa').addEventListener('click', () => setCountry('za'));
-if (window.ZaApp) ZaApp.build();
-try { const c = localStorage.getItem('pc-country'); if (c === 'za') setCountry('za'); } catch {}
+for (const b of document.querySelectorAll('.country button')) b.addEventListener('click', () => setCountry(b.dataset.cc));
+if (window.Countries) Countries.wire();
+try { const c = localStorage.getItem('pc-country'); if (c && c !== 'ng') setCountry(c); } catch {}
 
 (async () => {
   const C = window.claude;

@@ -1,14 +1,14 @@
 # Product registration checker
 
-A phone-first web app for checking product and business registrations in **Nigeria** and **South Africa**.
+A phone-first web app for checking product and business registrations in **Nigeria**, **South Africa** and **Ghana**.
 
-| What | Nigeria | South Africa |
-|---|---|---|
-| Medicines, food, cosmetics, health products | NAFDAC | SAHPRA |
-| Electrical goods, building materials, compulsory standards | SON | NRCS |
-| Phones and radio equipment | NCC | ICASA |
-| Pharmacies | PCN | SAPC |
-| Companies | CAC | CIPC |
+| What | Nigeria | South Africa | Ghana |
+|---|---|---|---|
+| Medicines, food, cosmetics, health products | NAFDAC | SAHPRA | FDA Ghana |
+| Electrical goods, building materials, compulsory standards | SON | NRCS | GSA |
+| Phones and radio equipment | NCC | ICASA | NCA |
+| Pharmacies | PCN | SAPC | Pharmacy Council |
+| Companies | CAC | CIPC | ORC |
 
 ## How it works
 
@@ -20,6 +20,10 @@ Regulators don't offer public APIs, and several use robot checks, so the app doe
 4. You share a screenshot or the text of the result. The app reads it and compares it with the label: number, name, holder, status, expiry and address.
 
 The comparison rules are plain JavaScript in `logic.js` and covered by tests.
+
+## Adding a country
+
+Nigeria is hand-built in `index.html`. Other countries are entries in `countries.js`. Each entry lists the regulators, the fields to collect, the official register links, and hints for reading results. Add an entry and a button in the country switch.
 
 ## Running
 
