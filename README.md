@@ -21,6 +21,15 @@ Regulators don't offer public APIs, and several use robot checks, so the app doe
 
 The comparison rules are plain JavaScript in `logic.js` and covered by tests.
 
+## Barcode check
+
+Works in every country. The app reads a barcode from a photo or typed digits, then:
+
+- checks the check digit (GTIN-8, 12, 13 and 14), and
+- shows which national GS1 office issued the number, from GS1's prefix list.
+
+The prefix shows where the brand registered the barcode, not where the product was made, so a mismatch is shown as a note only.
+
 ## Adding a country
 
 Nigeria is hand-built in `index.html`. Other countries are entries in `countries.js`. Each entry lists the regulators, the fields to collect, the official register links, and hints for reading results. Add an entry and a button in the country switch.

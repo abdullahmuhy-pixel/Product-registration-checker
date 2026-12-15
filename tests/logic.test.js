@@ -90,3 +90,19 @@ a.equal(L.qrCheckFor('https://verify.gsa.gov.gh/p/1',G).level,'ok');
 a.equal(L.qrCheckFor('https://gsa.gov.gh.evil.com/p',G).level,'bad');
 a.equal(L.qrCheckFor('XYZ',G).level,'warn');
 console.log('gh tests pass');
+a.equal(L.gtinValid('4006381333931'),true);a.equal(L.gtinValid('036000291452'),true);a.equal(L.gtinValid('73513537'),true);
+a.equal(L.gtinValid('4006381333932'),false);
+a.equal(L.gs1Country('036000291452').place,'the USA');
+a.equal(L.gs1Country('4006381333931').place,'Germany');
+// build a valid Nigerian-prefix code and check it
+function mk(s){for(let c=0;c<10;c++){if(L.gtinValid(s+c))return s+c;}}
+const ng=mk('615123456789');a.equal(L.gs1Country(ng).place,'Nigeria');
+const za=mk('600123456789');a.equal(L.barcodeCheck(za).level,'ok');a.ok(L.barcodeCheck(za).msg.includes('South Africa'));
+a.equal(L.barcodeCheck(za,'South Africa').notes.length,0);
+a.equal(L.barcodeCheck(za,'Made in China').notes.length,1);
+a.equal(L.barcodeCheck(mk('690123456789'),'China').notes.length,0);
+a.equal(L.barcodeCheck(mk('500123456789'),'UK').notes.length,0);
+a.equal(L.barcodeCheck('4006381333932').level,'bad');
+a.equal(L.barcodeCheck('12345').level,'bad');
+a.ok(L.barcodeCheck(mk('978123456789')).msg.includes('books'));
+console.log('barcode tests pass');

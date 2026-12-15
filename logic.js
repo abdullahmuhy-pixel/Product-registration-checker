@@ -155,6 +155,55 @@
     return { level: 'bad', host, msg: `It links to ${host}, which is not ${o.name}'s address. Copied or fake marks often point somewhere else. ${how}` };
   }
 
+  // ---------- Barcodes (GTIN-8/12/13/14) ----------
+  function gtinValid(d) {
+    if (!/^\d{8}$|^\d{12,14}$/.test(d)) return false;
+    let sum = 0;
+    for (let i = d.length - 2, w = 3; i >= 0; i--, w = 4 - w) sum += +d[i] * w;
+    return (10 - (sum % 10)) % 10 === +d[d.length - 1];
+  }
+  // From GS1's published prefix list. Ranges are inclusive, on the 3-digit prefix of the 13-digit form.
+  const GS1 = [[0,19,'the USA'],[20,29,'in-store use (restricted)'],[30,39,'the USA'],[40,49,'in-company use (restricted)'],[60,139,'the USA'],
+    [200,299,'in-store use (restricted)'],[300,379,'France'],[400,440,'Germany'],[450,459,'Japan'],[460,469,'Russia'],[471,471,'Taiwan'],[480,480,'the Philippines'],
+    [489,489,'Hong Kong'],[490,499,'Japan'],[500,509,'the UK'],[520,521,'Greece'],[539,539,'Ireland'],[540,549,'Belgium and Luxembourg'],[560,560,'Portugal'],
+    [570,579,'Denmark'],[590,590,'Poland'],[600,601,'South Africa'],[603,603,'Ghana'],[604,604,'Senegal'],[609,609,'Mauritius'],[611,611,'Morocco'],[613,613,'Algeria'],
+    [615,615,'Nigeria'],[616,616,'Kenya'],[617,617,'Cameroon'],[618,618,"Côte d'Ivoire"],[619,619,'Tunisia'],[620,620,'Tanzania'],[622,622,'Egypt'],[624,624,'Libya'],
+    [628,628,'Saudi Arabia'],[629,629,'the UAE'],[631,631,'Namibia'],[680,681,'China'],[690,699,'China'],[729,729,'Israel'],[730,739,'Sweden'],[750,750,'Mexico'],
+    [754,755,'Canada'],[760,769,'Switzerland'],[778,779,'Argentina'],[780,780,'Chile'],[789,790,'Brazil'],[800,839,'Italy'],[840,849,'Spain'],[868,869,'Türkiye'],
+    [870,879,'the Netherlands'],[880,881,'South Korea'],[885,885,'Thailand'],[888,888,'Singapore'],[890,890,'India'],[893,893,'Vietnam'],[896,896,'Pakistan'],
+    [899,899,'Indonesia'],[900,919,'Austria'],[930,939,'Australia'],[940,949,'New Zealand'],[955,955,'Malaysia'],[977,977,'magazines (ISSN)'],[978,979,'books (ISBN)'],[980,980,'refund receipts']];
+  const COUNTRY_ALIASES = { 'usa': 'the USA', 'united states': 'the USA', 'america': 'the USA', 'uk': 'the UK', 'united kingdom': 'the UK', 'england': 'the UK', 'britain': 'the UK',
+    'uae': 'the UAE', 'dubai': 'the UAE', 'united arab emirates': 'the UAE', 'turkey': 'Türkiye', 'holland': 'the Netherlands', 'netherlands': 'the Netherlands',
+    'philippines': 'the Philippines', 'korea': 'South Korea', 'ivory coast': "Côte d'Ivoire", 'prc': 'China', 'belgium': 'Belgium and Luxembourg', 'luxembourg': 'Belgium and Luxembourg' };
+  function gs1Country(gtin) {
+    if (gtin.length === 8) return null;
+    const g13 = gtin.length === 12 ? '0' + gtin : gtin.length === 14 ? gtin.slice(1) : gtin;
+    const p = +g13.slice(0, 3);
+    const row = GS1.find(r => p >= r[0] && p <= r[1]);
+    return row ? { prefix: g13.slice(0, 3), place: row[2], restricted: /restricted|receipts|ISBN|ISSN/.test(row[2]) } : { prefix: g13.slice(0, 3), place: '', restricted: false };
+  }
+  function barcodeCheck(raw, madeIn) {
+    const d = String(raw || '').replace(/\D/g, '');
+    const notes = [];
+    if (!d) return { level: 'empty', msg: 'Scan or type the numbers under the barcode.', notes };
+    if (![8, 12, 13, 14].includes(d.length)) return { level: 'bad', code: d, msg: `${d.length} digits. Product barcodes have 8, 12, 13 or 14.`, notes };
+    if (!gtinValid(d)) return { level: 'bad', code: d, msg: 'The last digit (the check digit) is wrong. Either it was misread, or the barcode is fake or badly copied.', notes };
+    const g = gs1Country(d);
+    let msg = 'Valid barcode.';
+    if (g && g.place && !g.restricted) msg += ` Number issued through GS1 ${g.place} (prefix ${g.prefix}).`;
+    else if (g && g.restricted) msg += ` Prefix ${g.prefix} is for ${g.place}, not a registered brand barcode.`;
+    else if (g) msg += ` Prefix ${g.prefix} is not on GS1's country list.`;
+    if (g && g.place && !g.restricted && madeIn) {
+      const m = String(madeIn).trim().toLowerCase().replace(/^made in\s+/, '');
+      const want = COUNTRY_ALIASES[m] || m;
+      const place = g.place.toLowerCase();
+      if (!place.includes(want.toLowerCase().replace(/^the\s+/, '')) && !want.toLowerCase().includes(place.replace(/^the\s+/, '')))
+        notes.push(`The pack says made in ${madeIn.replace(/^made in\s+/i, '')}, but the barcode was issued through GS1 ${g.place}. Brands often register barcodes where their head office is, so this alone is not proof of a fake. Check with the brand or the importer.`);
+    }
+    if (g && g.restricted && g.place.startsWith('in-store')) notes.push('In-store barcodes are made by the shop for weighed or loose goods. They do not identify the brand.');
+    return { level: 'ok', code: d, msg, place: g && g.place, notes };
+  }
+
   // origin: 'local' | 'imported' | ''; marks: {pam, mancap, nis}; qr: result of qrInfo or null
   function sonCheck(origin, marks, qr) {
     const issues = [], notes = [];
@@ -366,6 +415,6 @@
       msg: typeName ? `${typeName}, registered in ${y}. Now check it on CIPC.` : `Registered in ${y}, entity type code ${type}. Now check it on CIPC.` };
   }
 
-  root.NafLogic = { normNRN, formatCheck, nameScore, statusClass, parseDate, compare, regulatorFor, qrInfo, sonCheck, luhnOk, imeiCheck, nccCheck, normCAC, cacCheck, addrScore, pcnCheck, normId, registerCheck, cipcParse, qrCheckFor };
+  root.NafLogic = { normNRN, formatCheck, nameScore, statusClass, parseDate, compare, regulatorFor, qrInfo, sonCheck, luhnOk, imeiCheck, nccCheck, normCAC, cacCheck, addrScore, pcnCheck, normId, registerCheck, cipcParse, qrCheckFor, gtinValid, gs1Country, barcodeCheck };
   if (typeof module !== 'undefined') module.exports = root.NafLogic;
 })(typeof window !== 'undefined' ? window : globalThis);

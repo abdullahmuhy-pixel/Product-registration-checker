@@ -16,7 +16,7 @@ h1,h2,h3{line-height:1.08;margin:0}
 .wrap{max-width:760px;margin:0 auto;padding:0 18px}
 button,.btn{font:inherit;font-weight:700;min-height:48px;padding:10px 18px;border-radius:12px;border:0;cursor:pointer;background:var(--band);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.ghost,.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
 button:disabled{opacity:.5;cursor:default}
 input,textarea{font:inherit;font-size:16px;width:100%;padding:12px 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
 label{font-weight:700;font-size:14px;display:block;margin:14px 0 6px}
@@ -45,7 +45,7 @@ header p{margin:0;color:#d8ece1;max-width:34em}
 .tabs button[aria-selected=true]{background:#fff;color:#0b3d2e}
 body:not([data-reg=nafdac]) .naf,body:not([data-reg=son]) .son,body:not([data-reg=ncc]) .ncc,body:not([data-reg=pcn]) .pcn,body[data-reg=pcn] .prod{display:none!important}
 .tabs button{flex-direction:column;gap:0;padding:8px 6px;line-height:1.2}.tabs small{font-weight:500;font-size:12px;opacity:.85}
-body:not([data-country=ng]) .ng,body[data-country=ng] .gen{display:none!important}
+body[data-country=ng][data-reg=pcn] #bcSec,body:not([data-country=ng]) .ng,body[data-country=ng] .gen{display:none!important}
 .zap{display:none}.zap.on{display:block}
 
 .country{display:inline-flex;gap:4px;background:#00000033;padding:4px;border-radius:99px;margin-top:16px}
@@ -331,6 +331,20 @@ ul.list li{margin:6px 0}
 </section>
 
 <div id="genPanels" class="gen"></div>
+
+<section id="bcSec">
+  <div class="wrap">
+    <div class="step"><b>+</b><h2>Check the barcode</h2></div>
+    <p class="lede">A barcode's last digit is a check digit, and its first digits show which country's GS1 office issued it. A wrong check digit is a strong sign of a fake or badly copied pack.</p>
+    <div class="row"><label class="btn ghost" for="bcFile" style="margin:0;color:var(--ink)">Photograph the barcode</label><input type="file" id="bcFile" accept="image/*" capture="environment" class="hide"></div>
+    <label for="bcCode">Numbers under the barcode</label>
+    <input id="bcCode" inputmode="numeric" autocomplete="off" placeholder="e.g. 6151234567891">
+    <label for="bcMade">"Made in" country on the pack (optional)</label>
+    <input id="bcMade" autocomplete="off" placeholder="e.g. Nigeria">
+    <div class="fmt" id="bcFmt" data-l="empty"><span class="dot"></span><span id="bcMsg">Scan or type the numbers under the barcode.</span></div>
+    <ul class="list" id="bcNotes"></ul>
+  </div>
+</section>
 
 <section id="result" class="hide">
   <div class="verdict" id="verdict">
@@ -701,10 +715,10 @@ $('#alertBtn').addEventListener('click', async () => {
 });
 
 $('#newBtn').addEventListener('click', () => {
-  for (const id of ['#nrn', '#pname', '#maker', '#regText', '#mancapNo', '#imei', '#boxImei', '#nccText', '#coName', '#coNo', '#cacText', '#phName', '#phAddr', '#phPerson', '#pcnText']) $(id).value = '';
+  for (const id of ['#bcCode', '#bcMade', '#nrn', '#pname', '#maker', '#regText', '#mancapNo', '#imei', '#boxImei', '#nccText', '#coName', '#coNo', '#cacText', '#phName', '#phAddr', '#phPerson', '#pcnText']) $(id).value = '';
   pcnImg = null; $('#pcnThumb').textContent = '';
   cacImg = null; $('#cacThumb').textContent = ''; if (window.Countries && document.body.dataset.country !== 'ng') Countries.reset(); delete $('#coName').dataset.edited;
-  nccImg = null; $('#nccThumb').textContent = ''; showImei();
+  nccImg = null; $('#nccThumb').textContent = ''; showImei(); showBarcode();
   for (const id of ['#mPam', '#mMancap', '#mNis']) $(id).checked = false;
   document.querySelector('input[name=origin][value=""]').checked = true; qrRes = null; $('#qrStatus').classList.add('hide'); $('#route').classList.add('hide');
   regImgs = []; $('#thumbs').textContent = ''; $('#result').classList.add('hide'); $('#scanStatus').classList.add('hide'); $('#cmpMsg').textContent = '';
@@ -749,6 +763,41 @@ async function loadHist() {
     $('#histSec').classList.remove('hide');
   } catch {}
 }
+
+function showBarcode() {
+  const r = L.barcodeCheck($('#bcCode').value, $('#bcMade').value.trim());
+  $('#bcFmt').dataset.l = r.level; $('#bcMsg').textContent = r.msg;
+  const ul = $('#bcNotes'); ul.textContent = '';
+  for (const n of r.notes) { const li = document.createElement('li'); li.textContent = n; ul.appendChild(li); }
+}
+$('#bcCode').addEventListener('input', showBarcode);
+$('#bcMade').addEventListener('input', showBarcode);
+async function readBarcode(file) {
+  const bmp = await createImageBitmap(file);
+  if ('BarcodeDetector' in window) {
+    try {
+      const d = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+      const r = await d.detect(bmp);
+      if (r.length) return { code: r[0].rawValue, how: 'camera' };
+    } catch {}
+  }
+  if (sample && (await canImages())) {
+    const v = await sample.json('This photo shows a product barcode. Read the digits printed under the bars, exactly as printed, and the country after "Made in" or "Product of" if it is visible. Return JSON only: {"digits": string or null, "made_in": string or null}', { images: [await shrink(file)], modelTier: 'default' });
+    return { code: v && v.digits ? String(v.digits) : '', made: v && v.made_in, how: 'reading' };
+  }
+  return { code: '' };
+}
+$('#bcFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('#bcFmt').dataset.l = ''; $('#bcMsg').textContent = 'Reading the barcode…';
+  try {
+    const r = await readBarcode(f);
+    if (!r.code) { $('#bcFmt').dataset.l = 'warn'; $('#bcMsg').textContent = 'No barcode found in that photo. Try closer and straight on, or type the numbers.'; return; }
+    $('#bcCode').value = r.code.replace(/\D/g, '');
+    if (r.made && !$('#bcMade').value) $('#bcMade').value = r.made;
+    showBarcode();
+  } catch { $('#bcFmt').dataset.l = 'bad'; $('#bcMsg').textContent = 'Could not read that photo. Type the numbers instead.'; }
+});
 
 function hideScan() { if (window.App) App.noScan = true; $('#scanLbl').classList.add('hide'); for (const l of document.querySelectorAll('.zscan')) l.classList.add('hide'); }
 window.App = { render, shrink, canImages, decodeQR, sample: () => sample, setLast: (l, r) => { lastLabel = l; lastReg = r; } };
