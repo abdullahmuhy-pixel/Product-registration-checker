@@ -155,6 +155,20 @@
     return { level: 'bad', host, msg: `It links to ${host}, which is not ${o.name}'s address. Copied or fake marks often point somewhere else. ${how}` };
   }
 
+  // ---------- Alerts ----------
+  // items: [{title, product, date, ...}]; names: product names the user checked. Adds .match to items, newest first.
+  function matchAlerts(items, names) {
+    const list = (items || []).filter(i => i && i.title).map(i => {
+      const hay = [i.product, i.title].filter(Boolean).join(' ');
+      let match = '';
+      for (const n of names || []) { const s = nameScore(n, hay); if (s !== null && s >= 0.6 && tokens(n).size >= 1) { match = n; break; } }
+      const d = parseDate(i.date) || (/^\d{4}-\d{2}$/.test(i.date || '') ? new Date(+i.date.slice(0, 4), +i.date.slice(5) - 1, 1) : null);
+      return Object.assign({}, i, { match, t: d ? d.getTime() : 0 });
+    });
+    return list.sort((a, b) => b.t - a.t);
+  }
+  const fresh = (iso, now, hours) => { const t = Date.parse(iso || ''); return !isNaN(t) && (now - t) < hours * 3600e3; };
+
   // ---------- Barcodes (GTIN-8/12/13/14) ----------
   function gtinValid(d) {
     if (!/^\d{8}$|^\d{12,14}$/.test(d)) return false;
@@ -415,6 +429,6 @@
       msg: typeName ? `${typeName}, registered in ${y}. Now check it on CIPC.` : `Registered in ${y}, entity type code ${type}. Now check it on CIPC.` };
   }
 
-  root.NafLogic = { normNRN, formatCheck, nameScore, statusClass, parseDate, compare, regulatorFor, qrInfo, sonCheck, luhnOk, imeiCheck, nccCheck, normCAC, cacCheck, addrScore, pcnCheck, normId, registerCheck, cipcParse, qrCheckFor, gtinValid, gs1Country, barcodeCheck };
+  root.NafLogic = { normNRN, formatCheck, nameScore, statusClass, parseDate, compare, regulatorFor, qrInfo, sonCheck, luhnOk, imeiCheck, nccCheck, normCAC, cacCheck, addrScore, pcnCheck, normId, registerCheck, cipcParse, qrCheckFor, gtinValid, gs1Country, barcodeCheck, matchAlerts, fresh };
   if (typeof module !== 'undefined') module.exports = root.NafLogic;
 })(typeof window !== 'undefined' ? window : globalThis);

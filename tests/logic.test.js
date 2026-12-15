@@ -106,3 +106,8 @@ a.equal(L.barcodeCheck('4006381333932').level,'bad');
 a.equal(L.barcodeCheck('12345').level,'bad');
 a.ok(L.barcodeCheck(mk('978123456789')).msg.includes('books'));
 console.log('barcode tests pass');
+const al=L.matchAlerts([{title:'Recall of Emzor Paracetamol 500mg batch X1',product:'Emzor Paracetamol 500mg',date:'2026-11-02'},{title:'Fake Panadol Extra in circulation',date:'2026-12-01'},{title:''}],['Emzor Paracetamol 500mg tablets','Voltic water']);
+a.equal(al.length,2);a.equal(al[0].title.startsWith('Fake'),true);a.equal(al[1].match,'Emzor Paracetamol 500mg tablets');a.equal(al[0].match,'');
+a.equal(L.fresh('2026-12-15T10:00:00Z',Date.parse('2026-12-15T20:00:00Z'),24),true);
+a.equal(L.fresh('2026-12-13T10:00:00Z',Date.parse('2026-12-15T20:00:00Z'),24),false);
+console.log('alert tests pass');

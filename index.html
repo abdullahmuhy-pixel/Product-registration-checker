@@ -346,6 +346,27 @@ ul.list li{margin:6px 0}
   </div>
 </section>
 
+<style>
+#alList{list-style:none;padding:0;margin:14px 0 0}
+.al{padding:14px 0;border-bottom:1px solid var(--line)}
+.al strong{display:block;font-size:17px}
+.al .meta{color:var(--soft);font-size:14px;margin-top:2px}
+.al p{margin:6px 0}
+.al a{color:var(--ink);font-weight:700}
+.al.hit{background:light-dark(#fff1ec,#2a1712);margin:0 -12px;padding:14px 12px;border-radius:12px;border:0}
+.albadge{display:inline-block;background:var(--acc);color:#1a0d08;font-weight:700;font-size:13px;padding:3px 10px;border-radius:99px;margin-bottom:6px}
+</style>
+<section id="alSec" class="hide">
+  <div class="wrap">
+    <h2 id="alHead" style="font-size:clamp(24px,5vw,32px);font-weight:800">Recalls and safety alerts</h2>
+    <p class="lede">The latest official recalls and fake-product warnings. Anything matching a product you've checked is highlighted.</p>
+    <div class="row"><button id="alBtn" type="button">Get the latest alerts</button></div>
+    <div id="alMsg" class="msg"></div>
+    <div id="alMeta" class="lede" style="font-size:14px"></div>
+    <ul id="alList"></ul>
+  </div>
+</section>
+
 <section id="result" class="hide">
   <div class="verdict" id="verdict">
     <div class="wrap">
@@ -752,6 +773,7 @@ async function loadHist() {
   try {
     const s = await db.collection('data/users/' + uid).orderBy('t', 'desc').limit(15).get();
     const ul = $('#hist'); ul.textContent = '';
+    histNames = s.docs.map(d => d.data().name).filter(Boolean);
     if (!s.docs.length) return;
     for (const d of s.docs) {
       const v = d.data(); const li = document.createElement('li');
@@ -799,6 +821,52 @@ $('#bcFile').addEventListener('change', async e => {
   } catch { $('#bcFmt').dataset.l = 'bad'; $('#bcMsg').textContent = 'Could not read that photo. Type the numbers instead.'; }
 });
 
+let histNames = [];
+const CNAME = { ng: 'Nigeria' };
+const REGS_NG = 'NAFDAC, SON (Standards Organisation of Nigeria) or NCC';
+function ccInfo() {
+  const c = document.body.dataset.country || 'ng';
+  return c === 'ng' ? { c, name: 'Nigeria', regs: REGS_NG } : { c, name: Countries.list[c].name, regs: Countries.list[c].regulators };
+}
+function renderAlerts(data) {
+  const ul = $('#alList'); ul.textContent = '';
+  const names = histNames.concat(lastLabel && lastLabel.name ? [lastLabel.name] : []);
+  const items = L.matchAlerts(data.items, names);
+  $('#alMeta').textContent = items.length ? `Found ${new Date(data.fetched).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. Searched again after 24 hours.` : 'No recent official alerts were found.';
+  for (const i of items) {
+    const li = document.createElement('li'); li.className = 'al' + (i.match ? ' hit' : '');
+    if (i.match) { const b = document.createElement('div'); b.className = 'albadge'; b.textContent = 'Matches something you checked: ' + i.match; li.appendChild(b); }
+    const h = document.createElement('strong'); h.textContent = i.title; li.appendChild(h);
+    const m = document.createElement('div'); m.className = 'meta'; m.textContent = [i.date, i.regulator, i.batch && 'Batch ' + i.batch].filter(Boolean).join(' · '); li.appendChild(m);
+    if (i.summary) { const p = document.createElement('p'); p.textContent = i.summary; li.appendChild(p); }
+    if (/^https:\/\//.test(i.url || '')) { const a = document.createElement('a'); a.href = i.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Source ↗'; li.appendChild(a); }
+    ul.appendChild(li);
+  }
+}
+async function loadAlerts(force) {
+  const { c, name, regs } = ccInfo(), msg = $('#alMsg');
+  $('#alHead').textContent = `Recalls and safety alerts in ${name}`;
+  msg.className = 'msg'; msg.textContent = '';
+  let cached = null;
+  if (db) { try { const s = await db.doc('alerts/' + c).get(); if (s.exists) cached = s.data(); } catch {} }
+  if (cached && L.fresh(cached.fetched, Date.now(), 24) && !force) { renderAlerts(cached); return; }
+  if (!force) { if (cached) renderAlerts(cached); else { $('#alList').textContent = ''; $('#alMeta').textContent = ''; } return; }
+  if (!sample) { msg.className = 'msg err'; msg.textContent = 'Alerts need the Claude version of this app.'; return; }
+  $('#alBtn').disabled = true; msg.textContent = `Searching for alerts in ${name}…`;
+  try {
+    const v = await sample.json(
+`Search the web for official product recalls, safety alerts and counterfeit warnings published in the last 6 months by ${regs} in ${name}. Prefer the regulators' own websites.
+Return JSON only: {"items": [{"title": short headline, "product": product name or null, "batch": batch numbers or null, "regulator": who issued it, "date": "YYYY-MM-DD", or "YYYY-MM" if only the month is known, "url": the source link, "summary": one plain sentence on the risk}]}
+Up to 10 items, newest first. Only include alerts you actually found in the search results; never invent one. If you found none, return {"items": []}.`,
+      { webSearch: true, modelTier: 'default' });
+    const data = { fetched: new Date().toISOString(), items: (v && Array.isArray(v.items) ? v.items : []).slice(0, 10).map(i => ({ title: String(i.title || '').slice(0, 200), product: i.product || '', batch: i.batch || '', regulator: i.regulator || '', date: i.date || '', url: i.url || '', summary: String(i.summary || '').slice(0, 300) })) };
+    renderAlerts(data); msg.textContent = '';
+    if (db) { try { await db.doc('alerts/' + c).set(data); } catch {} }
+  } catch (err) { msg.className = 'msg err'; msg.textContent = err && err.code === 'rate_limited' ? 'Too many searches just now. Try again in a minute.' : 'The alert search did not work just now. Try again later.'; }
+  finally { $('#alBtn').disabled = false; }
+}
+$('#alBtn').addEventListener('click', () => loadAlerts(true));
+
 function hideScan() { if (window.App) App.noScan = true; $('#scanLbl').classList.add('hide'); for (const l of document.querySelectorAll('.zscan')) l.classList.add('hide'); }
 window.App = { render, shrink, canImages, decodeQR, sample: () => sample, setLast: (l, r) => { lastLabel = l; lastReg = r; } };
 const HERO_NG = "Check a product's NAFDAC registration, its SON certification marks, a phone's NCC approval, or whether a pharmacy is licensed.";
@@ -808,6 +876,7 @@ function setCountry(c) {
   for (const b of document.querySelectorAll('.country button')) b.setAttribute('aria-pressed', b.dataset.cc === c);
   $('#heroP').textContent = c === 'ng' ? HERO_NG : Countries.list[c].hero;
   if (c !== 'ng') Countries.build(c);
+  if (!$('#alSec').classList.contains('hide')) loadAlerts(false);
   $('#result').classList.add('hide');
   try { localStorage.setItem('pc-country', c); } catch {}
 }
@@ -821,12 +890,12 @@ try { const c = localStorage.getItem('pc-country'); if (c && c !== 'ng') setCoun
   C.use('sample').then(async s => {
     sample = s;
     if (!s) { hideScan(); return; }
-    try { const lim = await s.limits(); if (!lim.images) hideScan(); if (lim.webSearch) $('#alertBtn').classList.remove('hide'); } catch {}
+    try { const lim = await s.limits(); if (!lim.images) hideScan(); if (lim.webSearch) { $('#alertBtn').classList.remove('hide'); $('#alSec').classList.remove('hide'); } } catch {}
   }).catch(() => {});
   try {
     const [d, u] = await Promise.all([C.use('db'), C.use('user')]);
     db = d; if (u) uid = await u.id();
-    loadHist(); lookCache(L.normNRN($('#nrn').value));
+    loadHist(); lookCache(L.normNRN($('#nrn').value)); loadAlerts(false);
   } catch {}
 })();
 }
