@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product registration checker</title>
+<meta name="claude:search" content="A phone-first checker for product and business registrations in Nigeria and South Africa. You enter or photograph a registration number, look it up on the official register, then share the result so the app says whether it is valid, matches the product and what category it is under. Covers NAFDAC, SON, NCC, PCN and CAC in Nigeria, and SAHPRA, NRCS, ICASA, SAPC and CIPC in South Africa, in deep green bands with tabs per regulator.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1512);--ink:light-dark(#10201a,#e9f1ec);--soft:light-dark(#4b5c55,#a9bab2);--band:light-dark(#0b3d2e,#0b2a20);--card:light-dark(#f1f6f3,#14221d);--line:light-dark(#d5e2db,#26382f);--acc:#ff6b4a;--ok:light-dark(#127a45,#4fd28a);--warn:light-dark(#9a5b00,#ffc15a);--bad:light-dark(#c1272d,#ff7b7b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0}
+.wrap{max-width:760px;margin:0 auto;padding:0 18px}
+button,.btn{font:inherit;font-weight:700;min-height:48px;padding:10px 18px;border-radius:12px;border:0;cursor:pointer;background:var(--band);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+input,textarea{font:inherit;font-size:16px;width:100%;padding:12px 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+label{font-weight:700;font-size:14px;display:block;margin:14px 0 6px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-reg="nafdac" data-country="ng" data-zareg="sahpra">
+
+<style>
+header{background:var(--band);color:#fff;padding:22px 0 30px}
+header .tag{font-size:13px;color:#bfe0cf}
+header h1{font-size:clamp(34px,8vw,52px);font-weight:800;margin:10px 0 10px}
+header p{margin:0;color:#d8ece1;max-width:34em}
+.num{background:#fff;color:#0b3d2e;border-radius:18px;padding:18px;margin-top:22px;box-shadow:0 10px 30px #0004}
+.num label{margin-top:0;color:#0b3d2e}
+.num p{color:#0b3d2e}
+.num input{font-size:28px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-color:#0b3d2e;background:#fff;color:#0b3d2e}
+.fmt{margin-top:10px;font-size:15px;font-weight:500;display:flex;gap:8px;align-items:flex-start}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;margin-top:6px;background:#9bb}
+.fmt[data-l=ok] .dot{background:#127a45}.fmt[data-l=warn] .dot{background:#d48a00}.fmt[data-l=bad] .dot{background:#c1272d}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.scanbtn{background:var(--acc);color:#1a0d08}
+.tabs{display:flex;gap:6px;background:#ffffff1a;padding:5px;border-radius:14px;margin-top:20px;max-width:560px}
+.tabs button{flex:1;background:transparent;color:#d8ece1;min-height:44px}
+.tabs button[aria-selected=true]{background:#fff;color:#0b3d2e}
+body:not([data-reg=nafdac]) .naf,body:not([data-reg=son]) .son,body:not([data-reg=ncc]) .ncc,body:not([data-reg=pcn]) .pcn,body[data-reg=pcn] .prod{display:none!important}
+.tabs button{flex-direction:column;gap:0;padding:8px 6px;line-height:1.2}.tabs small{font-weight:500;font-size:12px;opacity:.85}
+body[data-country=za] .ng,body:not([data-country=za]) .za{display:none!important}
+.zap{display:none}
+body[data-zareg=sahpra] .zap[data-p=sahpra]{display:block}body[data-zareg=nrcs] .zap[data-p=nrcs]{display:block}body[data-zareg=icasa] .zap[data-p=icasa]{display:block}body[data-zareg=sapc] .zap[data-p=sapc]{display:block}body[data-zareg=cipc] .zap[data-p=cipc]{display:block}
+.country{display:inline-flex;gap:4px;background:#00000033;padding:4px;border-radius:99px;margin-top:16px}
+.country button{min-height:40px;padding:6px 16px;border-radius:99px;background:transparent;color:#d8ece1;font-size:15px}
+.country button[aria-pressed=true]{background:#ff6b4a;color:#1a0d08}
+.route{margin-top:12px;padding:12px 14px;border-radius:12px;background:#fff3cd;color:#5a3d00;font-size:15px}
+.cached{margin-top:14px;padding:12px 14px;border-radius:12px;background:#eaf5ef;color:#0b3d2e;font-size:15px}
+</style>
+<header>
+  <div class="wrap">
+    <div class="tag">Independent tool. Not run by or linked to any regulator.</div>
+    <h1>Is this product properly registered?</h1>
+    <p id="heroP">Check a product's NAFDAC registration, its SON certification marks, a phone's NCC approval, or whether a pharmacy is licensed.</p>
+    <div class="country" role="group" aria-label="Country">
+      <button type="button" id="cNg" aria-pressed="true">Nigeria</button>
+      <button type="button" id="cZa" aria-pressed="false">South Africa</button>
+    </div>
+    <div class="tabs za" role="tablist" id="zaTabs"></div>
+    <div class="tabs ng" role="tablist">
+      <button type="button" role="tab" id="tabNaf" aria-selected="true">NAFDAC<small>Food, drugs, cosmetics</small></button>
+      <button type="button" role="tab" id="tabSon" aria-selected="false">SON<small>Electrical, building</small></button>
+      <button type="button" role="tab" id="tabNcc" aria-selected="false">NCC<small>Phones, routers</small></button>
+      <button type="button" role="tab" id="tabPcn" aria-selected="false">PCN<small>Pharmacies</small></button>
+    </div>
+    <div class="num ng">
+      <div class="naf">
+      <label for="nrn">NAFDAC Reg. No. on the pack</label>
+      <input id="nrn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. 03-6514">
+      <div class="fmt" id="fmt" data-l="empty"><span class="dot"></span><span id="fmtMsg">Enter the number printed after "NAFDAC Reg. No."</span></div>
+      </div>
+      <div class="ncc">
+      <label for="imei">Phone's IMEI (dial *#06# on the phone)</label>
+      <input id="imei" inputmode="numeric" autocomplete="off" placeholder="15 digits">
+      <div class="fmt" id="imeiFmt" data-l="empty"><span class="dot"></span><span id="imeiMsg">Dial *#06# on the phone to see its IMEI.</span></div>
+      </div>
+      <div class="pcn">
+      <label for="phName">Pharmacy name on the signboard</label>
+      <input id="phName" autocomplete="off" placeholder="e.g. Medplus Pharmacy">
+      <p style="margin:10px 0 0;font-size:15px;font-weight:500">A pharmacy needs a PCN premises licence for its address, renewed every year.</p>
+      </div>
+      <p class="son" style="margin:0 0 4px;font-weight:500;color:#0b3d2e">Photograph the pack so the app can find SON's MANCAP, NIS and authentication marks, or tick them yourself below.</p>
+      <div class="row prod">
+        <label class="btn scanbtn" id="scanLbl" for="scanFile" style="margin:0">Scan the label</label>
+        <input type="file" id="scanFile" accept="image/*" capture="environment" class="hide">
+      </div>
+      <div id="scanStatus" class="fmt hide" style="margin-top:12px"></div>
+      <div id="route" class="route hide"></div>
+      <div id="cached" class="cached hide naf"></div>
+    </div>
+  </div>
+</header>
+
+<style>
+section{padding:28px 0;border-bottom:1px solid var(--line)}
+.step{display:flex;gap:12px;align-items:baseline}
+.step b{flex:none;width:34px;height:34px;border-radius:50%;background:var(--band);color:#fff;display:grid;place-items:center;font-size:16px}
+.step h2{font-size:clamp(24px,5vw,32px);font-weight:800}
+.lede{color:var(--soft);margin:8px 0 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:16px}
+.src{display:block;padding:16px;border-radius:14px;background:var(--card);border:2px solid var(--line);color:var(--ink);text-decoration:none}
+.src strong{display:block;font-size:19px}
+.src span{display:block;color:var(--soft);font-size:15px;margin-top:4px}
+.src em{display:block;font-style:normal;color:var(--acc);font-weight:700;margin-top:10px}
+</style>
+<main>
+<section class="ng prod">
+  <div class="wrap">
+    <div class="step"><b>1</b><h2>What the label says</h2></div>
+    <p class="lede">Scanning fills these in. You can also type them.</p>
+    <label for="pname">Product name</label>
+    <input id="pname" placeholder="e.g. Emzor Paracetamol 500mg">
+    <label for="maker">Manufacturer or company on the pack</label>
+    <input id="maker" placeholder="e.g. Emzor Pharmaceutical Industries">
+  </div>
+</section>
+
+<section class="ng naf">
+  <div class="wrap">
+    <div class="step"><b>2</b><h2>Look it up on the official register</h2></div>
+    <p class="lede">NAFDAC's registers don't let other apps query them, so open one, search the number, then take a screenshot of the result.</p>
+    <div class="row"><button id="copyBtn" class="ghost" type="button">Copy the number</button></div>
+    <div class="grid2">
+      <a class="src" href="https://greenbook.nafdac.gov.ng/" target="_blank" rel="noopener">
+        <strong>NAFDAC Greenbook</strong>
+        <span>Medicines, vaccines, medical devices, veterinary, herbal products and disinfectants. Paste the number in the "NAFDAC Reg. No." box, then tap the + beside the result.</span>
+        <em>Open Greenbook ↗</em>
+      </a>
+      <a class="src" href="https://registration.nafdac.gov.ng/#verify" target="_blank" rel="noopener">
+        <strong>NAPAMS Verify Products</strong>
+        <span>All product types, including food, drinks, packaged water and cosmetics. Paste the number with no spaces, tick the robot check, then tap Verify.</span>
+        <em>Open NAPAMS ↗</em>
+      </a>
+    </div>
+  </div>
+</section>
+
+<style>
+.drop{margin-top:16px;padding:18px;border:2px dashed var(--line);border-radius:14px;text-align:center;background:var(--card)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.msg{margin-top:12px;font-weight:500}
+.msg.err{color:var(--bad)}
+</style>
+<section class="ng naf">
+  <div class="wrap">
+    <div class="step"><b>3</b><h2>Show me what the register says</h2></div>
+    <p class="lede">Add your screenshot, or paste the text you copied from the result.</p>
+    <div class="drop">
+      <label class="btn ghost" for="regFile" style="margin:0;color:var(--ink)">Add screenshot</label>
+      <input type="file" id="regFile" accept="image/*" multiple class="hide">
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+    <label for="regText">Or paste the result text</label>
+    <textarea id="regText" rows="4" placeholder="Product name, category, NRN, status, applicant…"></textarea>
+    <div class="row">
+      <button id="cmpBtn" type="button">Check the result</button>
+      <button id="nfBtn" class="ghost" type="button">The register found nothing</button>
+    </div>
+    <div id="cmpMsg" class="msg"></div>
+  </div>
+</section>
+
+<style>
+#result{padding:0;border:0}
+.verdict{color:#fff;padding:26px 0}
+.verdict[data-v=ok]{background:#127a45}.verdict[data-v=renewal],.verdict[data-v=partial]{background:#8a5200}
+.verdict[data-v=mismatch],.verdict[data-v=invalid],.verdict[data-v=not_found]{background:#b3242a}
+.verdict h2{font-size:clamp(30px,7vw,46px);font-weight:800}
+.verdict p{margin:10px 0 0;max-width:36em}
+.cat{margin-top:18px;background:#ffffff1f;border-radius:14px;padding:14px 16px}
+.cat small{display:block;font-size:13px;opacity:.85}
+.cat strong{font-size:26px}
+.rec{width:100%;border-collapse:collapse;margin-top:16px}
+.rec th{text-align:left;font-size:14px;color:var(--soft);font-weight:500;padding:8px 10px 8px 0;width:9em;vertical-align:top}
+.rec td{padding:8px 0;font-weight:700;border-bottom:1px solid var(--line)}
+.rec th{border-bottom:1px solid var(--line)}
+ul.list{padding-left:20px;margin:12px 0 0}
+ul.list li{margin:6px 0}
+.issues li{color:var(--bad);font-weight:700}
+.alerts{margin-top:18px;padding:16px;border-radius:14px;background:var(--card)}
+.alerts a{color:var(--ink)}
+</style>
+<style>
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.opts label{margin:0;display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:2px solid var(--line);border-radius:12px;font-weight:500;font-size:16px;cursor:pointer}
+.opts input{width:20px;height:20px;accent-color:#0b3d2e}
+.opts label:has(input:checked){border-color:#0b3d2e;background:var(--card)}
+</style>
+<section class="ng son">
+  <div class="wrap">
+    <div class="step"><b>2</b><h2>SON marks on the pack</h2></div>
+    <p class="lede">SON-certified goods made in Nigeria carry the MANCAP or NIS mark. Imported ones need SON's Product Authentication Mark: a sticker with a QR code.</p>
+    <label>Where was it made?</label>
+    <div class="opts" role="radiogroup">
+      <label><input type="radio" name="origin" value="local"> Made in Nigeria</label>
+      <label><input type="radio" name="origin" value="imported"> Imported</label>
+      <label><input type="radio" name="origin" value="" checked> Not sure</label>
+    </div>
+    <label>Marks you can see</label>
+    <div class="opts">
+      <label><input type="checkbox" id="mPam"> SON authentication sticker (QR)</label>
+      <label><input type="checkbox" id="mMancap"> MANCAP logo</label>
+      <label><input type="checkbox" id="mNis"> NIS mark</label>
+    </div>
+    <label for="mancapNo">MANCAP or SON number, if printed</label>
+    <input id="mancapNo" autocomplete="off" autocapitalize="characters" placeholder="Optional">
+    <label>Scan the sticker's QR code</label>
+    <div class="row" style="margin-top:0">
+      <label class="btn ghost" for="qrFile" style="margin:0;color:var(--ink)">Photograph the QR sticker</label>
+      <input type="file" id="qrFile" accept="image/*" capture="environment" class="hide">
+    </div>
+    <div id="qrStatus" class="fmt hide" style="margin-top:12px"></div>
+    <div class="row"><button id="sonBtn" type="button">Check the SON marks</button></div>
+    <div class="grid2">
+      <a class="src" href="https://play.google.com/store/search?q=SONPAM&c=apps" target="_blank" rel="noopener">
+        <strong>SONPAM app</strong>
+        <span>SON's own reader for its authentication stickers. It is the only reliable check that a sticker is genuine.</span>
+        <em>Find it on Google Play ↗</em>
+      </a>
+      <a class="src" href="https://son.gov.ng/" target="_blank" rel="noopener">
+        <strong>SON website</strong>
+        <span>SON publishes its MANCAP-certified products there. Use it to confirm a certification and to report fake marks.</span>
+        <em>Open son.gov.ng ↗</em>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="ng ncc">
+  <div class="wrap">
+    <div class="step"><b>2</b><h2>Check it with NCC</h2></div>
+    <p class="lede">Phones and other SIM devices must be approved by NCC to work on Nigerian networks. Compare the IMEI on the box too: a swapped box is a common trick.</p>
+    <label for="boxImei">IMEI printed on the box (optional)</label>
+    <input id="boxImei" inputmode="numeric" autocomplete="off" placeholder="15 digits">
+    <div class="row"><button id="imeiCopy" class="ghost" type="button">Copy the IMEI</button></div>
+    <div class="grid2">
+      <a class="src" href="https://www.ncc.gov.ng/devicechecker" target="_blank" rel="noopener">
+        <strong>NCC Device Checker</strong>
+        <span>Paste the IMEI and tap Check. It says whether the model is approved and the phone is allowed on Nigerian networks.</span>
+        <em>Open the Device Checker ↗</em>
+      </a>
+      <div class="src">
+        <strong>No data? Dial *315#</strong>
+        <span>NCC's code for the same check. You can also call 315 free.</span>
+      </div>
+    </div>
+    <label>NCC's answer: screenshot or text</label>
+    <div class="drop" style="margin-top:0">
+      <label class="btn ghost" for="nccFile" style="margin:0;color:var(--ink)">Add screenshot</label>
+      <input type="file" id="nccFile" accept="image/*" class="hide">
+      <div class="thumbs" id="nccThumb"></div>
+    </div>
+    <textarea id="nccText" rows="3" style="margin-top:10px" placeholder="Or paste NCC's message"></textarea>
+    <div class="row">
+      <button id="nccBtn" type="button">Check the phone</button>
+    </div>
+    <div id="nccMsg" class="msg"></div>
+  </div>
+</section>
+
+<section class="ng prod">
+  <div class="wrap">
+    <div class="step"><b>+</b><h2>Check the company behind it</h2></div>
+    <p class="lede">Every pack names a maker, importer or distributor. Fakes often name a company that doesn't exist or is someone else's. Check it on CAC's public search.</p>
+    <label for="coName">Company name on the pack</label>
+    <input id="coName" placeholder="e.g. Sunshine Foods Nigeria Ltd">
+    <label for="coNo">RC or BN number, if printed</label>
+    <input id="coNo" autocomplete="off" autocapitalize="characters" placeholder="e.g. RC 1552120">
+    <div class="row"><button id="cacCopy" class="ghost" type="button">Copy the name or number</button></div>
+    <div class="grid2">
+      <a class="src" href="https://search.cac.gov.ng/" target="_blank" rel="noopener">
+        <strong>CAC public search</strong>
+        <span>Tick the "verify you are human" box, search by name or RC/BN number, then open the result.</span>
+        <em>Open CAC search ↗</em>
+      </a>
+    </div>
+    <label>CAC's result: screenshot or text</label>
+    <div class="drop" style="margin-top:0">
+      <label class="btn ghost" for="cacFile" style="margin:0;color:var(--ink)">Add screenshot</label>
+      <input type="file" id="cacFile" accept="image/*" class="hide">
+      <div class="thumbs" id="cacThumb"></div>
+    </div>
+    <textarea id="cacText" rows="3" style="margin-top:10px" placeholder="Or paste the company details"></textarea>
+    <div class="row"><button id="cacBtn" type="button">Check the company</button></div>
+    <div id="cacMsg" class="msg"></div>
+  </div>
+</section>
+
+<section class="ng pcn">
+  <div class="wrap">
+    <div class="step"><b>1</b><h2>Check the licence with PCN</h2></div>
+    <label for="phAddr">Shop address</label>
+    <input id="phAddr" placeholder="e.g. 15 Oduduwa Street, GRA, Ikeja">
+    <label for="phPerson">Pharmacist in charge (optional)</label>
+    <input id="phPerson" placeholder="Name on the displayed certificate">
+    <div class="row"><button id="pcnCopy" class="ghost" type="button">Copy the pharmacy name</button></div>
+    <div class="grid2">
+      <a class="src" href="https://pcncore.azurewebsites.net/PublicSearch/SearchForPremises" target="_blank" rel="noopener">
+        <strong>PCN premises search</strong>
+        <span>Type the first few letters of the name and tap Search. Screenshot the row with this shop's address.</span>
+        <em>Open PCN premises search ↗</em>
+      </a>
+      <a class="src" href="https://pcncore.azurewebsites.net/PublicSearch/SearchForPharmacist" target="_blank" rel="noopener">
+        <strong>PCN pharmacist search</strong>
+        <span>Check that the pharmacist named on the certificate is registered.</span>
+        <em>Open pharmacist search ↗</em>
+      </a>
+    </div>
+    <label>PCN's result: screenshot or text</label>
+    <div class="drop" style="margin-top:0">
+      <label class="btn ghost" for="pcnFile" style="margin:0;color:var(--ink)">Add screenshot</label>
+      <input type="file" id="pcnFile" accept="image/*" class="hide">
+      <div class="thumbs" id="pcnThumb"></div>
+    </div>
+    <textarea id="pcnText" rows="3" style="margin-top:10px" placeholder="Or paste the matching row"></textarea>
+    <div class="row">
+      <button id="pcnBtn" type="button">Check the pharmacy</button>
+      <button id="pcnNone" class="ghost" type="button">PCN found nothing</button>
+    </div>
+    <div id="pcnMsg" class="msg"></div>
+  </div>
+</section>
+
+<div id="zaPanels" class="za"></div>
+
+<section id="result" class="hide">
+  <div class="verdict" id="verdict">
+    <div class="wrap">
+      <h2 id="vTitle"></h2>
+      <p id="vText"></p>
+      <div class="cat"><small>Registered category</small><strong id="vCat"></strong></div>
+    </div>
+  </div>
+  <div class="wrap" style="padding-top:18px;padding-bottom:28px">
+    <ul class="list issues" id="vIssues"></ul>
+    <ul class="list" id="vNotes"></ul>
+    <h3 style="margin-top:20px;font-size:20px" id="recHead">What the register shows</h3>
+    <table class="rec"><tbody id="vRec"></tbody></table>
+    <div class="row">
+      <button id="alertBtn" type="button" class="hide">Search for safety alerts on this product</button>
+      <button id="newBtn" type="button" class="ghost">Check another product</button>
+    </div>
+    <div id="alerts" class="alerts hide"></div>
+  </div>
+</section>
+
+<style>
+.hist{list-style:none;padding:0;margin:14px 0 0}
+.hist li{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.hist .pill{flex:none;font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;color:#fff}
+.hist .meta{color:var(--soft);font-size:14px}
+footer{padding:26px 0 40px;color:var(--soft);font-size:14px}
+</style>
+<section id="histSec" class="hide">
+  <div class="wrap">
+    <h2 style="font-size:26px;font-weight:800">Your past checks</h2>
+    <ul class="hist" id="hist"></ul>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">This tool is independent and is not run by any regulator. A number that matches the register shows that the registration is real, not that this particular pack is genuine, because counterfeiters copy real numbers. Check seals, batch numbers and expiry dates too, and use NAFDAC's scratch-code check (MAS) on medicines that have one. <span class="ng">Report suspected fake food, drugs or cosmetics to NAFDAC on 0800-1-623322, fake SON marks to SON through son.gov.ng, and phone problems to NCC on 622.</span><span class="za">Report suspect medicines to SAHPRA, unsafe goods to the NRCS, and unregistered pharmacies to the South African Pharmacy Council.</span></div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="logic.js"></script>
+<script src="za.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const L = window.NafLogic;
+let sample = null, db = null, uid = null, regImgs = [], lastLabel = null, lastReg = null;
+const VCOL = {ok:'#127a45',renewal:'#8a5200',partial:'#8a5200',mismatch:'#b3242a',invalid:'#b3242a',not_found:'#b3242a'};
+
+let qrRes = null;
+function setReg(r) {
+  document.body.dataset.reg = r;
+  $('#tabNaf').setAttribute('aria-selected', r === 'nafdac'); $('#tabPcn').setAttribute('aria-selected', r === 'pcn'); $('#tabSon').setAttribute('aria-selected', r === 'son'); $('#tabNcc').setAttribute('aria-selected', r === 'ncc');
+  $('#result').classList.add('hide');
+}
+$('#tabNaf').addEventListener('click', () => { setReg('nafdac'); $('#route').classList.add('hide'); });
+$('#tabSon').addEventListener('click', () => { setReg('son'); $('#route').classList.add('hide'); });
+$('#tabNcc').addEventListener('click', () => { setReg('ncc'); $('#route').classList.add('hide'); });
+document.body.dataset.reg = 'nafdac';
+$('#tabPcn').addEventListener('click', () => { setReg('pcn'); $('#route').classList.add('hide'); });
+let pcnImg = null;
+$('#pcnFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  pcnImg = await shrink(f); const t = $('#pcnThumb'); t.textContent = ''; const i = new Image(); i.src = URL.createObjectURL(pcnImg); i.alt = 'PCN result'; t.appendChild(i);
+});
+$('#pcnCopy').addEventListener('click', async () => {
+  const q = $('#phName').value.trim(); if (!q) { $('#phName').focus(); return; }
+  try { await navigator.clipboard.writeText(q); $('#pcnCopy').textContent = 'Copied'; } catch { $('#pcnCopy').textContent = 'Copy failed'; }
+  setTimeout(() => $('#pcnCopy').textContent = 'Copy the pharmacy name', 2500);
+});
+$('#pcnBtn').addEventListener('click', async () => {
+  const msg = $('#pcnMsg'); msg.className = 'msg'; msg.textContent = '';
+  const label = { name: $('#phName').value.trim(), address: $('#phAddr').value.trim(), pharmacist: $('#phPerson').value.trim() };
+  const text = $('#pcnText').value.trim();
+  if (!label.name) { msg.className = 'msg err'; msg.textContent = 'Enter the pharmacy name first.'; $('#phName').focus(); return; }
+  let reg;
+  if (pcnImg || text) {
+    if (!sample || (pcnImg && !(await canImages()))) { msg.className = 'msg err'; msg.textContent = pcnImg ? 'Screenshots can\'t be read here. Paste the text instead.' : 'Reading results isn\'t available here.'; return; }
+    $('#pcnBtn').disabled = true; msg.textContent = 'Reading PCN\'s result…';
+    try {
+      const v = await sample.json(
+`The user searched the Pharmacy Council of Nigeria (PCN) premises verification system for the pharmacy "${label.name}"${label.address ? ' at "' + label.address + '"' : ''}. Below is ${pcnImg ? 'a screenshot of the results table' : 'the text of the results'}. Columns are usually: Premises Name, Premises Address, Pharmacist, Certificate No, Year Licenced, Date Approved. Read only what is shown; never guess.
+Several branches may be listed. Pick the row whose name and address best match the pharmacy above. "found" is false if no row has a matching name.
+"looks_official" is false if this does not look like PCN's premises search.
+Return JSON only: {"found": boolean, "looks_official": boolean, "name": string|null, "address": string|null, "pharmacist": string|null, "certificate": string|null, "year": string|null, "date_approved": string|null, "other_rows": number of other rows shown}
+${text ? '\nText:\n"""\n' + text.slice(0, 6000) + '\n"""' : ''}`, { images: pcnImg ? [pcnImg] : [], modelTier: 'default' });
+      reg = { found: v.found !== false, name: v.name || '', address: v.address || '', pharmacist: v.pharmacist || '', certificate: v.certificate || '', year: v.year || '', date: v.date_approved || '', official: v.looks_official !== false, others: v.other_rows || 0 };
+    } catch (err) { msg.className = 'msg err'; msg.textContent = 'Could not read that result. Try a clearer screenshot.'; $('#pcnBtn').disabled = false; return; }
+    $('#pcnBtn').disabled = false; msg.textContent = '';
+  } else { msg.className = 'msg err'; msg.textContent = 'Add a screenshot of PCN\'s result, paste it, or tap "PCN found nothing".'; return; }
+  const r = L.pcnCheck(label, reg);
+  if (!reg.official) { r.issues.unshift('This does not look like PCN\'s premises search. Use the official link above.'); if (r.verdict === 'ok') { r.verdict = 'partial'; r.title = 'Check the source'; } }
+  if (reg.others > 0 && r.verdict !== 'not_found') r.notes.push('PCN listed other branches too. The app matched the one closest to the address you gave.');
+  lastLabel = { nrn: reg.certificate || label.name, name: label.name, maker: '' }; lastReg = { name: label.name };
+  render(lastLabel, null, r, [['Pharmacy', reg.name], ['Address', reg.address], ['Pharmacist', reg.pharmacist], ['Certificate', reg.certificate], ['Licensed for', reg.year], ['Approved', reg.date]], 'What PCN shows');
+});
+$('#pcnNone').addEventListener('click', () => {
+  const name = $('#phName').value.trim();
+  if (!name) { $('#pcnMsg').className = 'msg err'; $('#pcnMsg').textContent = 'Enter the pharmacy name first.'; $('#phName').focus(); return; }
+  const r = L.pcnCheck({ name }, { found: false });
+  lastLabel = { nrn: name, name, maker: '' }; lastReg = { name };
+  render(lastLabel, null, r, [['Searched for', name]], 'What PCN shows');
+});
+function showImei() { const c = L.imeiCheck($('#imei').value); $('#imeiFmt').dataset.l = c.level; $('#imeiMsg').textContent = c.msg; }
+$('#imei').addEventListener('input', showImei);
+$('#imeiCopy').addEventListener('click', async () => {
+  const d = L.imeiCheck($('#imei').value).imei; if (!d) { $('#imei').focus(); return; }
+  try { await navigator.clipboard.writeText(d); $('#imeiCopy').textContent = 'Copied'; } catch { $('#imeiCopy').textContent = 'Copy failed. Select it above'; }
+  setTimeout(() => $('#imeiCopy').textContent = 'Copy the IMEI', 2500);
+});
+let nccImg = null;
+$('#nccFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  nccImg = await shrink(f); const t = $('#nccThumb'); t.textContent = ''; const i = new Image(); i.src = URL.createObjectURL(nccImg); i.alt = 'NCC result'; t.appendChild(i);
+});
+$('#nccBtn').addEventListener('click', async () => {
+  const msg = $('#nccMsg'); msg.className = 'msg'; msg.textContent = '';
+  const phone = $('#imei').value, box = $('#boxImei').value, text = $('#nccText').value.trim();
+  if (!L.imeiCheck(phone).imei && !L.imeiCheck(box).imei) { msg.className = 'msg err'; msg.textContent = 'Enter the IMEI first.'; $('#imei').focus(); return; }
+  let reg = null;
+  if (nccImg || text) {
+    if (!sample || (nccImg && !(await canImages()))) { msg.className = 'msg err'; msg.textContent = nccImg ? 'Screenshots can\'t be read here. Paste the text instead.' : 'Reading results isn\'t available here.'; return; }
+    $('#nccBtn').disabled = true; msg.textContent = 'Reading NCC\'s answer…';
+    try {
+      const v = await sample.json(
+`The user checked a phone's IMEI on the Nigerian Communications Commission (NCC) Device Checker. Below is ${nccImg ? 'a screenshot of the result' : 'the text of the result'}. Read only what is shown; never guess.
+"found" is false if NCC says the IMEI or device was not found.
+"looks_official" is false if this does not look like NCC's Device Checker or its *315# reply.
+Return JSON only: {"found": boolean, "looks_official": boolean, "status": NCC's main result message, copied as shown, "model": device model or brand if shown, else null, "imei": IMEI shown, else null}
+${text ? '\nText:\n"""\n' + text.slice(0, 3000) + '\n"""' : ''}`, { images: nccImg ? [nccImg] : [], modelTier: 'default' });
+      reg = { found: v.found !== false, status: v.status || '', model: v.model || '', imei: v.imei || '', official: v.looks_official !== false };
+    } catch (err) { msg.className = 'msg err'; msg.textContent = 'Could not read NCC\'s answer. Try a clearer screenshot.'; $('#nccBtn').disabled = false; return; }
+    $('#nccBtn').disabled = false; msg.textContent = '';
+  }
+  const r = L.nccCheck(phone, box, reg);
+  if (reg && !reg.official) r.issues.unshift('This does not look like NCC\'s Device Checker. Use the official link above.');
+  const pi = L.imeiCheck(phone).imei, ri = reg && reg.imei ? L.imeiCheck(reg.imei).imei : '';
+  if (ri && pi && ri !== pi) r.notes.unshift('The IMEI on NCC\'s result is not the one you entered. Make sure you checked the right number.');
+  const id = pi || L.imeiCheck(box).imei;
+  const label = { nrn: id, name: $('#pname').value.trim() || (reg && reg.model) || '', maker: $('#maker').value.trim() };
+  lastLabel = label; lastReg = { name: label.name };
+  render(label, null, r, [['Phone IMEI', pi], ['Box IMEI', L.imeiCheck(box).imei], ['Model', reg && reg.model], ['NCC says', reg && reg.status]], 'What was checked');
+});
+
+function cur() { return { nrn: L.normNRN($('#nrn').value), name: $('#pname').value.trim(), maker: $('#maker').value.trim() }; }
+
+function showFmt() {
+  const n = L.normNRN($('#nrn').value), f = L.formatCheck(n);
+  $('#fmt').dataset.l = f.level; $('#fmtMsg').textContent = (n && n !== $('#nrn').value.trim().toUpperCase() ? 'Read as ' + n + '. ' : '') + f.msg;
+  lookCache(n);
+}
+$('#nrn').addEventListener('input', showFmt);
+$('#nrn').addEventListener('blur', () => { const n = L.normNRN($('#nrn').value); if (n) $('#nrn').value = n; showFmt(); });
+
+$('#copyBtn').addEventListener('click', async () => {
+  const n = L.normNRN($('#nrn').value);
+  if (!n) { $('#nrn').focus(); return; }
+  try { await navigator.clipboard.writeText(n); $('#copyBtn').textContent = 'Copied ' + n; }
+  catch { $('#copyBtn').textContent = 'Copy failed. Select it above'; }
+  setTimeout(() => $('#copyBtn').textContent = 'Copy the number', 2500);
+});
+
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+}
+function setStatus(el, txt, lvl) { el.classList.remove('hide'); el.dataset.l = lvl || ''; el.innerHTML = '<span class="dot"></span><span></span>'; el.lastChild.textContent = txt; }
+
+async function canImages() { try { return sample && (await sample.limits()).images; } catch { return false; } }
+
+$('#scanFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const st = $('#scanStatus');
+  if (!(await canImages())) { setStatus(st, 'Scanning isn\'t available here. Type the number instead.', 'warn'); return; }
+  setStatus(st, 'Reading the label…', '');
+  try {
+    const img = await shrink(f);
+    const v = await sample.json(
+`You read photos of product packaging sold in Nigeria. Find the NAFDAC registration number: the code printed after "NAFDAC Reg. No.", "NAFDAC No." or "NRN", usually like 03-6514, A4-1234 or B1-0123. Do not confuse it with batch numbers, barcodes or phone numbers.
+Return JSON only, no prose:
+Also note Standards Organisation of Nigeria (SON) marks: the MANCAP logo, the NIS mark, and SON's Product Authentication Mark (a security sticker with a QR code).
+{"nrn": string or null, "product_name": brand and product name as printed or null, "manufacturer": company named as manufacturer, marketer or distributor or null,
+ "imei": 15-digit IMEI printed on a phone box or sticker, or null,
+ "cac_number": company registration number printed (RC, BN or IT number), or null,
+ "kind": one of "mobile phone","tablet","router","modem","smartwatch","food","drink","packaged water","medicine","cosmetic","chemical","disinfectant","veterinary","herbal","medical device","electrical","electronics","building material","auto part","gas cylinder","textile","household","toy","industrial","other manufactured",
+ "origin": "local" if made in Nigeria, "imported" if made abroad, else null,
+ "son_marks": {"pam": boolean, "mancap": boolean, "nis": boolean}, "son_number": MANCAP or SON number printed, or null,
+ "problem": short note if a number or mark is missing, blurred or looks altered, else null}`,
+      { images: [img], modelTier: 'default' });
+    if (v && v.nrn) { $('#nrn').value = L.normNRN(v.nrn); }
+    if (v && v.product_name && !$('#pname').value) $('#pname').value = v.product_name;
+    if (v && v.manufacturer && !$('#maker').value) $('#maker').value = v.manufacturer;
+    showFmt();
+    const reg = v && L.regulatorFor(v.kind), now = document.body.dataset.reg || 'nafdac';
+    if (v && v.son_marks) { $('#mPam').checked = !!v.son_marks.pam; $('#mMancap').checked = !!v.son_marks.mancap; $('#mNis').checked = !!v.son_marks.nis; }
+    if (v && v.son_number && !$('#mancapNo').value) $('#mancapNo').value = v.son_number;
+    if (v && v.manufacturer && !$('#coName').value) $('#coName').value = v.manufacturer;
+    if (v && v.cac_number && !$('#coNo').value) $('#coNo').value = L.normCAC(v.cac_number).text || v.cac_number;
+    if (v && v.imei) { const d = String(v.imei).replace(/\D/g, ''); if (!$('#imei').value) { $('#imei').value = d; showImei(); } if (!$('#boxImei').value) $('#boxImei').value = d; }
+    if (v && (v.origin === 'local' || v.origin === 'imported')) { const o = document.querySelector(`input[name=origin][value=${v.origin}]`); if (o) o.checked = true; }
+    if (reg && reg !== now) {
+      setReg(reg); const rt = $('#route'); rt.classList.remove('hide');
+      rt.textContent = `This looks like a ${v.kind}. ` + ({son: 'Those goods are regulated by SON, so the app has switched to the SON check.', ncc: 'Phones and SIM devices are approved by NCC, so the app has switched to the NCC check.', nafdac: 'That is regulated by NAFDAC, so the app has switched to the NAFDAC check.'})[reg];
+      setStatus(st, 'Label read.' + (v.problem ? ' ' + v.problem : ''), v.problem ? 'warn' : 'ok'); return;
+    }
+    if (reg === 'ncc') { setStatus(st, 'Label read. Check the IMEI below.', 'ok'); return; }
+    if (reg === 'son') { setStatus(st, 'Label read. Check the SON marks below' + (v.problem ? ': ' + v.problem : '.'), v.problem ? 'warn' : 'ok'); return; }
+    if (!v || !v.nrn) setStatus(st, (v && v.problem) || 'No NAFDAC number found in that photo. Try a closer, sharper shot.', 'bad');
+    else setStatus(st, 'Label read. Check the number matches the pack' + (v.problem ? ': ' + v.problem : '.'), v.problem ? 'warn' : 'ok');
+  } catch (err) { setStatus(st, err && err.code === 'rate_limited' ? 'Too many scans just now. Wait a minute.' : 'Could not read the label. Type the number instead.', 'bad'); }
+});
+
+$('#regFile').addEventListener('change', async e => {
+  for (const f of e.target.files) { if (regImgs.length < 3) regImgs.push(await shrink(f)); }
+  e.target.value = '';
+  const t = $('#thumbs'); t.textContent = '';
+  for (const b of regImgs) { const i = new Image(); i.src = URL.createObjectURL(b); i.alt = 'Register screenshot'; t.appendChild(i); }
+});
+
+function row(k, v) { if (!v) return ''; const tr = document.createElement('tr'); const th = document.createElement('th'); th.textContent = k; const td = document.createElement('td'); td.textContent = v; tr.append(th, td); return tr; }
+
+function render(label, reg, r, rows, head) {
+  $('#result').classList.remove('hide');
+  $('#verdict').dataset.v = r.verdict;
+  $('#vTitle').textContent = r.title; $('#vText').textContent = r.text;
+  $('#vCat').textContent = r.category || (r.verdict === 'not_found' ? 'None. Not registered under this number' : 'Not shown in the result');
+  const fill = (el, arr) => { el.textContent = ''; for (const s of arr) { const li = document.createElement('li'); li.textContent = s; el.appendChild(li); } };
+  fill($('#vIssues'), r.issues); fill($('#vNotes'), r.notes);
+  const tb = $('#vRec'); tb.textContent = '';
+  $('#recHead').textContent = head || 'What the register shows';
+  if (rows) { for (const [k, v] of rows) { const tr = row(k, v); if (tr) tb.appendChild(tr); } }
+  else if (reg && reg.found !== false) {
+    for (const [k, v] of [['NAFDAC No.', reg.nrn], ['Product', reg.name], ['Category', reg.category], ['Status', reg.status], ['Holder', reg.applicant], ['Approved', reg.approval], ['Expires', reg.expiry], ['Checked on', reg.source]]) { const tr = row(k, v); if (tr) tb.appendChild(tr); }
+  } else { const tr = row('Result', 'No record for ' + label.nrn); tb.appendChild(tr); }
+  $('#alerts').classList.add('hide');
+  $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  saveHist(label, r);
+}
+
+$('#nfBtn').addEventListener('click', () => {
+  const label = cur();
+  if (!label.nrn) { $('#cmpMsg').className = 'msg err'; $('#cmpMsg').textContent = 'Enter the NAFDAC number first.'; $('#nrn').focus(); return; }
+  lastLabel = label; lastReg = { found: false };
+  render(label, lastReg, L.compare(label, lastReg));
+});
+
+$('#cmpBtn').addEventListener('click', async () => {
+  const label = cur(), msg = $('#cmpMsg'); msg.className = 'msg';
+  if (!label.nrn) { msg.className = 'msg err'; msg.textContent = 'Enter the NAFDAC number first.'; $('#nrn').focus(); return; }
+  const text = $('#regText').value.trim();
+  if (!regImgs.length && !text) { msg.className = 'msg err'; msg.textContent = 'Add a screenshot or paste the result first.'; return; }
+  if (!sample) { msg.className = 'msg err'; msg.textContent = 'Reading results isn\'t available here.'; return; }
+  if (regImgs.length && !(await canImages())) { msg.className = 'msg err'; msg.textContent = 'Screenshots can\'t be read here. Paste the text instead.'; return; }
+  $('#cmpBtn').disabled = true; msg.textContent = 'Reading the register result…';
+  try {
+    const v = await sample.json(
+`The user searched NAFDAC's official register (the Greenbook at greenbook.nafdac.gov.ng, or NAPAMS Verify Products at registration.nafdac.gov.ng) for NAFDAC number ${label.nrn}. Below is ${regImgs.length ? 'a screenshot of the result' : ''}${regImgs.length && text ? ' and ' : ''}${text ? 'text the user copied from it' : ''}. Read only what is shown; never guess or fill in.
+If several products are listed, use the one whose NRN or NAFDAC number equals ${label.nrn}. If no row has that number, set found to false.
+"found" is false when the page says no product found, no matching records, or shows 0 entries.
+"looks_official" is false when this does not look like either NAFDAC page.
+Return JSON only:
+{"found": boolean, "looks_official": boolean, "source": "Greenbook" | "NAPAMS" | "Other", "nrn": string|null, "product_name": string|null, "category": string|null, "status": string|null, "applicant": string|null, "approval_date": string|null, "expiry_date": string|null}
+${text ? '\nCopied text:\n"""\n' + text.slice(0, 6000) + '\n"""' : ''}`,
+      { images: regImgs, modelTier: 'default' });
+    if (!v || typeof v !== 'object') throw new Error('bad');
+    const reg = { found: v.found !== false, nrn: v.nrn || '', name: v.product_name || '', category: v.category || '', status: v.status || '', applicant: v.applicant || '', approval: v.approval_date || '', expiry: v.expiry_date || '', source: v.source || '' };
+    const r = L.compare(label, reg);
+    if (v.looks_official === false) r.issues.unshift('This does not look like a NAFDAC register page. Use one of the two official links in step 2.');
+    lastLabel = label; lastReg = reg; msg.textContent = '';
+    render(label, reg, r);
+    if (reg.found && v.looks_official !== false && L.normNRN(reg.nrn) === label.nrn) saveCache(reg);
+  } catch (err) {
+    msg.className = 'msg err';
+    msg.textContent = err && err.code === 'rate_limited' ? 'Too many checks just now. Wait a minute.' : 'Could not read that result. Try a clearer screenshot or paste the text.';
+  } finally { $('#cmpBtn').disabled = false; }
+});
+
+async function decodeQR(file) {
+  const bmp = await createImageBitmap(file);
+  if ('BarcodeDetector' in window) {
+    try { const d = new BarcodeDetector({ formats: ['qr_code'] }); const r = await d.detect(bmp); if (r.length) return r[0].rawValue; } catch {}
+  }
+  if (!window.jsQR) return '';
+  for (const max of [1200, 800, 1800]) {
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d'); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const res = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+    if (res && res.data) return res.data;
+  }
+  return '';
+}
+$('#qrFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const st = $('#qrStatus'); setStatus(st, 'Reading the QR code…', '');
+  try { const txt = await decodeQR(f); qrRes = L.qrInfo(txt); qrRes.raw = txt; setStatus(st, qrRes.msg, qrRes.level); if (txt) $('#mPam').checked = true; }
+  catch { qrRes = null; setStatus(st, 'Could not read that photo. Try again.', 'bad'); }
+});
+$('#sonBtn').addEventListener('click', () => {
+  const origin = (document.querySelector('input[name=origin]:checked') || {}).value || '';
+  const marks = { pam: $('#mPam').checked, mancap: $('#mMancap').checked, nis: $('#mNis').checked };
+  const r = L.sonCheck(origin, marks, qrRes);
+  const label = { nrn: $('#mancapNo').value.trim().toUpperCase() || 'SON check', name: $('#pname').value.trim(), maker: $('#maker').value.trim() };
+  lastLabel = label; lastReg = { name: label.name };
+  const yn = b => b ? 'Yes' : 'No';
+  render(label, null, r, [['Product', label.name], ['Made', origin === 'local' ? 'In Nigeria' : origin === 'imported' ? 'Imported' : 'Not sure'],
+    ['Auth. sticker', yn(marks.pam)], ['MANCAP logo', yn(marks.mancap)], ['NIS mark', yn(marks.nis)], ['SON number', $('#mancapNo').value.trim()],
+    ['QR links to', qrRes ? (qrRes.host || (qrRes.raw ? 'Text, not a link' : 'Unreadable')) : '']], 'What you checked');
+});
+
+let cacImg = null;
+$('#cacFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  cacImg = await shrink(f); const t = $('#cacThumb'); t.textContent = ''; const i = new Image(); i.src = URL.createObjectURL(cacImg); i.alt = 'CAC result'; t.appendChild(i);
+});
+$('#maker').addEventListener('input', () => { const c = $('#coName'); if (!c.dataset.edited) c.value = $('#maker').value; });
+$('#coName').addEventListener('input', () => { $('#coName').dataset.edited = '1'; });
+$('#coNo').addEventListener('blur', () => { const n = L.normCAC($('#coNo').value); if (n.text) $('#coNo').value = n.text; });
+$('#cacCopy').addEventListener('click', async () => {
+  const n = L.normCAC($('#coNo').value), q = n.number || $('#coName').value.trim() || $('#maker').value.trim();
+  if (!q) { $('#coName').focus(); return; }
+  try { await navigator.clipboard.writeText(q); $('#cacCopy').textContent = 'Copied ' + q; } catch { $('#cacCopy').textContent = 'Copy failed'; }
+  setTimeout(() => $('#cacCopy').textContent = 'Copy the name or number', 2500);
+});
+$('#cacBtn').addEventListener('click', async () => {
+  const msg = $('#cacMsg'); msg.className = 'msg'; msg.textContent = '';
+  const name = $('#coName').value.trim() || $('#maker').value.trim(), cac = $('#coNo').value.trim(), text = $('#cacText').value.trim();
+  if (!name && !L.normCAC(cac).number) { msg.className = 'msg err'; msg.textContent = 'Enter the company name or its RC/BN number.'; $('#coName').focus(); return; }
+  if (!cacImg && !text) { msg.className = 'msg err'; msg.textContent = 'Add a screenshot of the CAC result or paste it.'; return; }
+  if (!sample || (cacImg && !(await canImages()))) { msg.className = 'msg err'; msg.textContent = cacImg ? 'Screenshots can\'t be read here. Paste the text instead.' : 'Reading results isn\'t available here.'; return; }
+  $('#cacBtn').disabled = true; msg.textContent = 'Reading the CAC result…';
+  let v;
+  try {
+    v = await sample.json(
+`The user searched Nigeria's Corporate Affairs Commission (CAC) public search (search.cac.gov.ng) for ${L.normCAC(cac).text ? 'number ' + L.normCAC(cac).text : ''}${L.normCAC(cac).text && name ? ' / ' : ''}${name ? 'company "' + name + '"' : ''}. Below is ${cacImg ? 'a screenshot of the result' : 'the text of the result'}. Read only what is shown; never guess.
+If several entities are listed, pick the one whose number matches, else the closest name. "found" is false if nothing was found.
+"looks_official" is false if this does not look like CAC's search.
+Return JSON only: {"found": boolean, "looks_official": boolean, "company_name": string|null, "number": registration number with its RC/BN/IT/LP/LLP prefix if shown, "status": string|null, "address": string|null, "registration_date": string|null, "company_type": string|null}
+${text ? '\nText:\n"""\n' + text.slice(0, 4000) + '\n"""' : ''}`, { images: cacImg ? [cacImg] : [], modelTier: 'default' });
+  } catch (err) { msg.className = 'msg err'; msg.textContent = 'Could not read that result. Try a clearer screenshot.'; $('#cacBtn').disabled = false; return; }
+  $('#cacBtn').disabled = false; msg.textContent = '';
+  const reg = { found: v.found !== false, name: v.company_name || '', number: v.number || '', status: v.status || '', address: v.address || '', date: v.registration_date || '' };
+  const r = L.cacCheck({ name, cac }, reg);
+  if (v.looks_official === false) r.issues.unshift('This does not look like CAC\'s search. Use the official link above.');
+  if (r.issues.length && r.verdict !== 'not_found') { r.verdict = 'mismatch'; r.title = 'Does not match CAC'; }
+  const id = L.normCAC(cac).text || L.normCAC(reg.number).text || name;
+  lastLabel = { nrn: id, name, maker: name }; lastReg = { name: reg.name || name };
+  render(lastLabel, null, r, [['Company', reg.name], ['CAC number', L.normCAC(reg.number).text || reg.number], ['Type', v.company_type], ['Status', reg.status], ['Registered', reg.date], ['Address', reg.address], ['On the pack', [name, L.normCAC(cac).text].filter(Boolean).join(' · ')]], 'What CAC shows');
+});
+
+$('#alertBtn').addEventListener('click', async () => {
+  const box = $('#alerts'), label = lastLabel || cur();
+  const name = (lastReg && lastReg.name) || label.name;
+  box.classList.remove('hide'); box.textContent = 'Searching for alerts…';
+  $('#alertBtn').disabled = true;
+  try {
+    const r = await sample(
+`Search the web for ${document.body.dataset.country === 'za' ? 'SAHPRA, NRCS, ICASA or National Consumer Commission' : 'NAFDAC, SON (Standards Organisation of Nigeria) or NCC'} public alerts, recalls or counterfeit warnings in ${document.body.dataset.country === 'za' ? 'South Africa' : 'Nigeria'} about "${name || 'this product'}"${label.nrn ? ' (NAFDAC No. ' + label.nrn + ')' : ''}. Prefer official regulator websites. Answer in 2 to 4 plain sentences: say whether any alert was found, what it warned about and its date. If nothing was found, say so plainly. Do not invent alerts.`,
+      { webSearch: true, modelTier: 'default' });
+    box.textContent = '';
+    const p = document.createElement('p'); p.style.margin = '0'; p.textContent = r.text; box.appendChild(p);
+    const srcs = (r.sources || []).filter(s => /^https:\/\//.test(s.url)).slice(0, 4);
+    if (srcs.length) { const ul = document.createElement('ul'); ul.className = 'list'; for (const s of srcs) { const li = document.createElement('li'); const a = document.createElement('a'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = s.title || s.url; li.appendChild(a); ul.appendChild(li); } box.appendChild(ul); }
+  } catch (err) { box.textContent = 'The alert search did not work just now. Try again later.'; }
+  finally { $('#alertBtn').disabled = false; }
+});
+
+$('#newBtn').addEventListener('click', () => {
+  for (const id of ['#nrn', '#pname', '#maker', '#regText', '#mancapNo', '#imei', '#boxImei', '#nccText', '#coName', '#coNo', '#cacText', '#phName', '#phAddr', '#phPerson', '#pcnText']) $(id).value = '';
+  pcnImg = null; $('#pcnThumb').textContent = '';
+  cacImg = null; $('#cacThumb').textContent = ''; if (window.ZaApp) ZaApp.resetZa(); delete $('#coName').dataset.edited;
+  nccImg = null; $('#nccThumb').textContent = ''; showImei();
+  for (const id of ['#mPam', '#mMancap', '#mNis']) $(id).checked = false;
+  document.querySelector('input[name=origin][value=""]').checked = true; qrRes = null; $('#qrStatus').classList.add('hide'); $('#route').classList.add('hide');
+  regImgs = []; $('#thumbs').textContent = ''; $('#result').classList.add('hide'); $('#scanStatus').classList.add('hide'); $('#cmpMsg').textContent = '';
+  showFmt(); window.scrollTo({ top: 0, behavior: 'smooth' }); $('#nrn').focus();
+});
+
+// Shared notes of numbers already confirmed from a register screenshot
+async function lookCache(n) {
+  const box = $('#cached'); box.classList.add('hide');
+  if (!db || L.formatCheck(n).level !== 'ok') return;
+  try {
+    const s = await db.doc('register/' + n).get();
+    if (!s.exists || L.normNRN($('#nrn').value) !== n) return;
+    const d = s.data();
+    box.textContent = `Seen before on the ${d.source || 'register'} (${d.checked}): ${d.name || 'product'} · ${d.category || 'category not shown'} · ${d.status || 'status not shown'}. Registers change, so check it again.`;
+    box.classList.remove('hide');
+  } catch {}
+}
+async function saveCache(reg) {
+  if (!db) return;
+  const n = L.normNRN(reg.nrn); const t = new Date();
+  try { await db.doc('register/' + n).set({ nrn: n, name: reg.name, category: reg.category, status: reg.status, applicant: reg.applicant, source: reg.source, checked: t.toLocaleDateString('en-GB') }); } catch {}
+}
+async function saveHist(label, r) {
+  if (!db || !uid) return;
+  const t = Date.now();
+  try { await db.doc('data/users/' + uid + '/' + t).set({ t, nrn: label.nrn, name: label.name, verdict: r.verdict, title: r.title, category: r.category || '' }); loadHist(); } catch {}
+}
+async function loadHist() {
+  if (!db || !uid) return;
+  try {
+    const s = await db.collection('data/users/' + uid).orderBy('t', 'desc').limit(15).get();
+    const ul = $('#hist'); ul.textContent = '';
+    if (!s.docs.length) return;
+    for (const d of s.docs) {
+      const v = d.data(); const li = document.createElement('li');
+      const pill = document.createElement('span'); pill.className = 'pill'; pill.style.background = VCOL[v.verdict] || '#555'; pill.textContent = v.title;
+      const box = document.createElement('div'); const b = document.createElement('strong'); b.textContent = v.nrn + (v.name ? ' · ' + v.name : '');
+      const m = document.createElement('div'); m.className = 'meta'; m.textContent = (v.category ? v.category + ' · ' : '') + new Date(v.t).toLocaleDateString('en-GB');
+      box.append(b, m); li.append(pill, box); ul.appendChild(li);
+    }
+    $('#histSec').classList.remove('hide');
+  } catch {}
+}
+
+function hideScan() { $('#scanLbl').classList.add('hide'); for (const l of document.querySelectorAll('.zscan')) l.classList.add('hide'); }
+window.App = { render, shrink, canImages, sample: () => sample, setLast: (l, r) => { lastLabel = l; lastReg = r; } };
+const HERO = { ng: "Check a product's NAFDAC registration, its SON certification marks, a phone's NCC approval, or whether a pharmacy is licensed.",
+  za: 'Check South African medicines with SAHPRA, electrical goods with the NRCS, phones with ICASA, pharmacies with the SAPC and companies with CIPC.' };
+function setCountry(c) {
+  document.body.dataset.country = c;
+  $('#cNg').setAttribute('aria-pressed', c === 'ng'); $('#cZa').setAttribute('aria-pressed', c === 'za');
+  $('#heroP').textContent = HERO[c]; $('#result').classList.add('hide');
+  try { localStorage.setItem('pc-country', c); } catch {}
+}
+$('#cNg').addEventListener('click', () => setCountry('ng'));
+$('#cZa').addEventListener('click', () => setCountry('za'));
+if (window.ZaApp) ZaApp.build();
+try { const c = localStorage.getItem('pc-country'); if (c === 'za') setCountry('za'); } catch {}
+
+(async () => {
+  const C = window.claude;
+  if (!C || !C.use) { hideScan(); return; }
+  C.use('sample').then(async s => {
+    sample = s;
+    if (!s) { hideScan(); return; }
+    try { const lim = await s.limits(); if (!lim.images) hideScan(); if (lim.webSearch) $('#alertBtn').classList.remove('hide'); } catch {}
+  }).catch(() => {});
+  try {
+    const [d, u] = await Promise.all([C.use('db'), C.use('user')]);
+    db = d; if (u) uid = await u.id();
+    loadHist(); lookCache(L.normNRN($('#nrn').value));
+  } catch {}
+})();
+}
+</script>
+</body>
+</html>
