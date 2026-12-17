@@ -367,6 +367,40 @@ ul.list li{margin:6px 0}
   </div>
 </section>
 
+<style>
+#exList{list-style:none;padding:0;margin:14px 0 0}
+.exrow{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.exrow .pill{flex:none;font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;color:#fff}
+.exrow .meta{color:var(--soft);font-size:14px}
+.exrow button{min-height:40px;padding:6px 12px;font-size:14px}
+</style>
+<section id="exSec">
+  <div class="wrap">
+    <h2 style="font-size:clamp(24px,5vw,32px);font-weight:800">Expiry tracker</h2>
+    <p class="lede">Keep a list of products at home or in your shop, and see what has expired or will soon.</p>
+    <div class="fmt" style="margin-top:12px" data-l="ok"><span class="dot"></span><span id="exSum">Nothing tracked yet.</span></div>
+    <ul id="exList"></ul>
+    <form id="exForm" novalidate>
+      <div class="row">
+        <label class="btn scanbtn exscan" for="exScanFile" style="margin:0">Scan the date</label>
+        <input type="file" id="exScanFile" accept="image/*" capture="environment" class="hide">
+        <button type="button" id="exAddFrom" class="ghost">Use the product I just checked</button>
+      </div>
+      <label for="exProduct">Product</label>
+      <input id="exProduct" maxlength="120" placeholder="e.g. Emzor Paracetamol 500mg">
+      <label for="exDate">Expiry date as printed</label>
+      <input id="exDate" maxlength="40" autocomplete="off" placeholder="e.g. EXP 12/2027">
+      <div class="fmt" id="exFmt" data-l="empty"><span class="dot"></span><span id="exRead">Type it as printed, e.g. EXP 12/2027, 15 MAR 2027 or 03/27.</span></div>
+      <label for="exBatch">Batch number (optional)</label>
+      <input id="exBatch" maxlength="40" autocomplete="off">
+      <label for="exWhere">Where it is (optional)</label>
+      <input id="exWhere" maxlength="40" placeholder="e.g. Home, Shop shelf 2">
+      <div class="row"><button type="submit">Add to tracker</button></div>
+      <div id="exMsg" class="msg"></div>
+    </form>
+  </div>
+</section>
+
 <section id="rpSec" class="hide">
   <div class="wrap">
     <h2 style="font-size:clamp(24px,5vw,32px);font-weight:800">Reports from other buyers</h2>
@@ -861,7 +895,7 @@ function ccInfo() {
 }
 function renderAlerts(data) {
   const ul = $('#alList'); ul.textContent = '';
-  const names = histNames.concat(lastLabel && lastLabel.name ? [lastLabel.name] : []);
+  const names = histNames.concat(expItems.map(i => i.product), lastLabel && lastLabel.name ? [lastLabel.name] : []);
   const items = L.matchAlerts(data.items, names);
   $('#alMeta').textContent = items.length ? `Found ${new Date(data.fetched).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. Searched again after 24 hours.` : 'No recent official alerts were found.';
   for (const i of items) {
@@ -959,7 +993,75 @@ $('#rpForm').addEventListener('submit', async e => {
   finally { $('#rpSend').disabled = false; }
 });
 
-function hideScan() { if (window.App) App.noScan = true; $('#scanLbl').classList.add('hide'); for (const l of document.querySelectorAll('.zscan')) l.classList.add('hide'); }
+let expItems = [];
+const expPath = () => (db && uid) ? 'data/users/' + uid + '/lists/expiry' : null;
+async function loadExpiry() {
+  const p = expPath();
+  if (p) { try { const s = await db.collection(p).get(); expItems = s.docs.map(d => Object.assign({ id: d.id }, d.data())); } catch { expItems = []; } }
+  else { try { expItems = JSON.parse(localStorage.getItem('pc-expiry') || '[]'); } catch { expItems = []; } }
+  renderExpiry();
+}
+function saveLocal() { try { localStorage.setItem('pc-expiry', JSON.stringify(expItems)); } catch {} }
+function renderExpiry() {
+  const ul = $('#exList'); ul.textContent = '';
+  const rows = expItems.map(i => ({ i, d: L.parseExpiry(i.exp) })).filter(r => r.d).sort((a, b) => a.d - b.d);
+  let nExp = 0, nSoon = 0;
+  for (const { i, d } of rows) {
+    const st = L.expiryStatus(d); if (st.level === 'expired') nExp++; if (st.level === 'soon') nSoon++;
+    const li = document.createElement('li'); li.className = 'exrow';
+    const pill = document.createElement('span'); pill.className = 'pill'; pill.style.background = st.level === 'expired' ? '#b3242a' : st.level === 'soon' ? '#8a5200' : '#127a45'; pill.textContent = st.text;
+    const box = document.createElement('div'); box.style.flex = '1';
+    const b = document.createElement('strong'); b.textContent = i.product; box.appendChild(b);
+    const m = document.createElement('div'); m.className = 'meta'; m.textContent = [d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), i.batch && 'Batch ' + i.batch, i.where].filter(Boolean).join(' · '); box.appendChild(m);
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'ghost exdel'; x.textContent = 'Remove'; x.dataset.id = i.id; x.setAttribute('aria-label', 'Remove ' + i.product);
+    li.append(pill, box, x); ul.appendChild(li);
+  }
+  $('#exSum').textContent = rows.length ? [nExp && `${nExp} expired`, nSoon && `${nSoon} expiring within 30 days`, `${rows.length - nExp - nSoon} fine`].filter(Boolean).join(' · ') : 'Nothing tracked yet.';
+}
+function showExpParse() {
+  const v = $('#exDate').value.trim(), d = L.parseExpiry(v), f = $('#exFmt');
+  if (!v) { f.dataset.l = 'empty'; $('#exRead').textContent = 'Type it as printed, e.g. EXP 12/2027, 15 MAR 2027 or 03/27.'; return; }
+  f.dataset.l = d ? 'ok' : 'warn';
+  $('#exRead').textContent = d ? 'Read as ' + d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + (d.monthOnly ? ' (end of the month)' : '') : 'Could not read that date. Try the format on the pack, e.g. 12/2027.';
+}
+$('#exDate').addEventListener('input', showExpParse);
+$('#exAddFrom').addEventListener('click', () => { if (lastLabel && lastLabel.name) $('#exProduct').value = lastLabel.name; $('#exProduct').focus(); });
+$('#exForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = $('#exMsg'); msg.className = 'msg'; msg.textContent = '';
+  const product = $('#exProduct').value.trim().slice(0, 120), exp = $('#exDate').value.trim().slice(0, 40);
+  if (!product) { msg.className = 'msg err'; msg.textContent = 'Enter the product.'; $('#exProduct').focus(); return; }
+  if (!L.parseExpiry(exp)) { msg.className = 'msg err'; msg.textContent = 'Enter an expiry date the app can read.'; $('#exDate').focus(); return; }
+  const item = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), product, exp, batch: $('#exBatch').value.trim().slice(0, 40), where: $('#exWhere').value.trim().slice(0, 40), t: Date.now() };
+  const p = expPath();
+  if (p) { try { await db.doc(p + '/' + item.id).set(item); } catch { msg.className = 'msg err'; msg.textContent = 'Could not save. Try again.'; return; } }
+  expItems.push(item); if (!p) saveLocal();
+  for (const id of ['#exProduct', '#exDate', '#exBatch']) $(id).value = '';
+  showExpParse(); renderExpiry();
+});
+$('#exList').addEventListener('click', async e => {
+  const b = e.target.closest('.exdel'); if (!b) return;
+  const p = expPath();
+  if (p) { try { await db.doc(p + '/' + b.dataset.id).delete(); } catch { return; } }
+  expItems = expItems.filter(i => i.id !== b.dataset.id); if (!p) saveLocal();
+  renderExpiry();
+});
+$('#exScanFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const msg = $('#exMsg'); msg.className = 'msg';
+  if (!sample || !(await canImages())) { msg.textContent = 'Scanning isn\'t available here. Type the date instead.'; return; }
+  msg.textContent = 'Reading the pack…';
+  try {
+    const v = await sample.json('This photo shows part of a product pack. Read the expiry or best-before date exactly as printed (keep its format, e.g. "EXP 12/2027"), the batch or lot number, and the product name. Never guess. Return JSON only: {"expiry": string or null, "batch": string or null, "product": string or null}', { images: [await shrink(f)], modelTier: 'default' });
+    if (v.expiry) $('#exDate').value = String(v.expiry).slice(0, 40);
+    if (v.batch && !$('#exBatch').value) $('#exBatch').value = String(v.batch).slice(0, 40);
+    if (v.product && !$('#exProduct').value) $('#exProduct').value = String(v.product).slice(0, 120);
+    showExpParse();
+    msg.textContent = v.expiry ? 'Read the pack. Check the date, then tap Add.' : 'No expiry date found in that photo. Type it instead.';
+  } catch { msg.className = 'msg err'; msg.textContent = 'Could not read that photo. Type the date instead.'; }
+});
+
+function hideScan() { if (window.App) App.noScan = true; $('#scanLbl').classList.add('hide'); $('.exscan').classList.add('hide'); for (const l of document.querySelectorAll('.zscan')) l.classList.add('hide'); }
 window.App = { render, shrink, canImages, decodeQR, sample: () => sample, setLast: (l, r) => { lastLabel = l; lastReg = r; } };
 const HERO_NG = "Check a product's NAFDAC registration, its SON certification marks, a phone's NCC approval, or whether a pharmacy is licensed.";
 function setCountry(c) {
@@ -979,7 +1081,7 @@ try { const c = localStorage.getItem('pc-country'); if (c && c !== 'ng') setCoun
 
 (async () => {
   const C = window.claude;
-  if (!C || !C.use) { hideScan(); return; }
+  if (!C || !C.use) { hideScan(); loadExpiry(); return; }
   C.use('sample').then(async s => {
     sample = s;
     if (!s) { hideScan(); return; }
@@ -990,7 +1092,8 @@ try { const c = localStorage.getItem('pc-country'); if (c && c !== 'ng') setCoun
     db = d; if (u) uid = await u.id();
     loadHist(); lookCache(L.normNRN($('#nrn').value)); loadAlerts(false);
     if (db) { $('#rpSec').classList.remove('hide'); loadReports(); }
-  } catch {}
+    loadExpiry();
+  } catch { loadExpiry(); }
 })();
 }
 </script>

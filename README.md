@@ -30,6 +30,10 @@ Works in every country. The app reads a barcode from a photo or typed digits, th
 
 The prefix shows where the brand registered the barcode, not where the product was made, so a mismatch is shown as a note only.
 
+## Expiry tracker
+
+Keep a list of products with their expiry dates. Dates are typed as printed (EXP 12/2027, 15 MAR 2027, 03/27) and read day-first. Month-only dates count as the end of that month. In the Claude version, the list is saved privately per person. On a plain web host, it's saved in the browser.
+
 ## Adding a country
 
 Nigeria is hand-built in `index.html`. Other countries are entries in `countries.js`. Each entry lists the regulators, the fields to collect, the official register links, and hints for reading results. Add an entry and a button in the country switch.

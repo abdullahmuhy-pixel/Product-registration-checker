@@ -169,6 +169,39 @@
   }
   const fresh = (iso, now, hours) => { const t = Date.parse(iso || ''); return !isNaN(t) && (now - t) < hours * 3600e3; };
 
+  // ---------- Expiry dates ----------
+  const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 };
+  const endOfMonth = (y, m) => { const d = new Date(y, m + 1, 0); d.monthOnly = true; return d; };
+  const fullYear = y => y < 100 ? 2000 + y : y;
+  // Reads what a label prints after EXP / Best before. Month-only dates mean the end of that month. Day-first, as used in Nigeria, South Africa and Ghana.
+  function parseExpiry(raw) {
+    let s = String(raw || '').toLowerCase().replace(/(exp(iry)?(\.|\s*date)?|best\s*before(\s*end)?|use\s*by|bb[e]?)\s*[:.]?/g, ' ').replace(/,/g, ' ').trim();
+    if (!s) return null;
+    let m;
+    const ok = d => (d && !isNaN(d) && d.getFullYear() >= 2000 && d.getFullYear() <= 2100) ? d : null;
+    if ((m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/))) { const d = new Date(+m[1], +m[2] - 1, +m[3]); return +m[2] <= 12 && d.getDate() === +m[3] ? ok(d) : null; }
+    if ((m = s.match(/^(\d{4})[-\/.](\d{1,2})$/))) return +m[2] >= 1 && +m[2] <= 12 ? ok(endOfMonth(+m[1], +m[2] - 1)) : null;
+    if ((m = s.match(/^(\d{1,2})[-\/.\s](\d{1,2})[-\/.\s](\d{2}|\d{4})$/))) { const y = fullYear(+m[3]), d = new Date(y, +m[2] - 1, +m[1]); return +m[2] <= 12 && d.getDate() === +m[1] ? ok(d) : null; }
+    if ((m = s.match(/^(\d{1,2})[-\/.\s](\d{4}|\d{2})$/))) return +m[1] >= 1 && +m[1] <= 12 ? ok(endOfMonth(fullYear(+m[2]), +m[1] - 1)) : null;
+    if ((m = s.match(/^(\d{1,2})?\s*([a-z]{3,9})\.?\s*(\d{4}|\d{2})$/))) {
+      const mo = MONTHS[m[2].slice(0, 4)] ?? MONTHS[m[2].slice(0, 3)];
+      if (mo === undefined) return null;
+      const y = fullYear(+m[3]);
+      if (!m[1]) return ok(endOfMonth(y, mo));
+      const d = new Date(y, mo, +m[1]); return d.getDate() === +m[1] ? ok(d) : null;
+    }
+    return null;
+  }
+  function expiryStatus(date, today, soonDays) {
+    today = today || new Date(); soonDays = soonDays || 30;
+    const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const days = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - t0) / 86400e3);
+    if (days < 0) return { level: 'expired', days, text: `Expired ${-days} day${days === -1 ? '' : 's'} ago` };
+    if (days === 0) return { level: 'soon', days, text: 'Expires today' };
+    if (days <= soonDays) return { level: 'soon', days, text: `Expires in ${days} day${days === 1 ? '' : 's'}` };
+    return { level: 'ok', days, text: days < 365 ? `${Math.round(days / 30.4)} months left` : `${(days / 365).toFixed(1)} years left` };
+  }
+
   // ---------- Community reports ----------
   // A report: {country, product, number, issue, place, t}. Groups reports about the same product.
   function sameProduct(a, b) {
@@ -452,6 +485,6 @@
       msg: typeName ? `${typeName}, registered in ${y}. Now check it on CIPC.` : `Registered in ${y}, entity type code ${type}. Now check it on CIPC.` };
   }
 
-  root.NafLogic = { normNRN, formatCheck, nameScore, statusClass, parseDate, compare, regulatorFor, qrInfo, sonCheck, luhnOk, imeiCheck, nccCheck, normCAC, cacCheck, addrScore, pcnCheck, normId, registerCheck, cipcParse, qrCheckFor, gtinValid, gs1Country, barcodeCheck, matchAlerts, fresh, groupReports, reportsFor };
+  root.NafLogic = { normNRN, formatCheck, nameScore, statusClass, parseDate, compare, regulatorFor, qrInfo, sonCheck, luhnOk, imeiCheck, nccCheck, normCAC, cacCheck, addrScore, pcnCheck, normId, registerCheck, cipcParse, qrCheckFor, gtinValid, gs1Country, barcodeCheck, matchAlerts, fresh, groupReports, reportsFor, parseExpiry, expiryStatus };
   if (typeof module !== 'undefined') module.exports = root.NafLogic;
 })(typeof window !== 'undefined' ? window : globalThis);
