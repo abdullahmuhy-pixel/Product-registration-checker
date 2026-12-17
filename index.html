@@ -367,6 +367,37 @@ ul.list li{margin:6px 0}
   </div>
 </section>
 
+<section id="rpSec" class="hide">
+  <div class="wrap">
+    <h2 style="font-size:clamp(24px,5vw,32px);font-weight:800">Reports from other buyers</h2>
+    <p class="lede">Products that people using this app have flagged as suspect in this country. These are reports, not official findings.</p>
+    <ul id="rpList"></ul>
+    <p id="rpEmpty" class="lede hide">No reports yet for this country.</p>
+    <div class="row"><button id="rpOpen" type="button" class="ghost">Report a suspected fake</button></div>
+    <div id="rpDone" class="cached hide" style="margin-top:12px">Thanks. Your report is now visible to others. Please also report it to the regulator: their contacts are at the bottom of this page.</div>
+    <form id="rpForm" class="hide" novalidate>
+      <label for="rpProduct">Product</label>
+      <input id="rpProduct" maxlength="120" placeholder="Brand and product">
+      <label for="rpNumber">Registration number or barcode, if any</label>
+      <input id="rpNumber" maxlength="40" autocomplete="off">
+      <label>What is wrong?</label>
+      <div class="opts" role="radiogroup">
+        <label><input type="radio" name="rpIssue" value="fake"> Looks fake</label>
+        <label><input type="radio" name="rpIssue" value="mismatch"> Number doesn't match</label>
+        <label><input type="radio" name="rpIssue" value="expired"> Expired or tampered</label>
+        <label><input type="radio" name="rpIssue" value="unregistered"> Not registered</label>
+      </div>
+      <label for="rpPlace">Town or market where you saw it (optional)</label>
+      <input id="rpPlace" maxlength="60" placeholder="e.g. Idumota market, Lagos">
+      <label for="rpNote">Anything else (optional)</label>
+      <textarea id="rpNote" rows="2" maxlength="240" placeholder="e.g. Seal was broken, spelling errors on the box"></textarea>
+      <p class="lede" style="font-size:14px">Your report is shared with everyone using this app, without your name. Don't include anyone's name, phone number or exact address. Only report what you saw yourself.</p>
+      <div class="row"><button id="rpSend" type="submit">Send report</button></div>
+      <div id="rpMsg" class="msg"></div>
+    </form>
+  </div>
+</section>
+
 <section id="result" class="hide">
   <div class="verdict" id="verdict">
     <div class="wrap">
@@ -595,7 +626,7 @@ function render(label, reg, r, rows, head) {
   $('#vTitle').textContent = r.title; $('#vText').textContent = r.text;
   $('#vCat').textContent = r.category || (r.verdict === 'not_found' ? 'None. Not registered under this number' : 'Not shown in the result');
   const fill = (el, arr) => { el.textContent = ''; for (const s of arr) { const li = document.createElement('li'); li.textContent = s; el.appendChild(li); } };
-  fill($('#vIssues'), r.issues); fill($('#vNotes'), r.notes);
+  const cn = communityNotes(label); fill($('#vIssues'), r.issues); fill($('#vNotes'), cn ? ['Community reports: ' + cn].concat(r.notes) : r.notes);
   const tb = $('#vRec'); tb.textContent = '';
   $('#recHead').textContent = head || 'What the register shows';
   if (rows) { for (const [k, v] of rows) { const tr = row(k, v); if (tr) tb.appendChild(tr); } }
@@ -867,6 +898,67 @@ Up to 10 items, newest first. Only include alerts you actually found in the sear
 }
 $('#alBtn').addEventListener('click', () => loadAlerts(true));
 
+let reports = [];
+async function loadReports() {
+  if (!db) return;
+  try {
+    const s = await db.collection('reports').orderBy('t', 'desc').limit(300).get();
+    reports = s.docs.map(d => d.data());
+  } catch { reports = []; }
+  renderReports();
+}
+function renderReports() {
+  const c = document.body.dataset.country || 'ng', ul = $('#rpList'); ul.textContent = '';
+  const groups = L.groupReports(reports.filter(r => r.country === c)).slice(0, 12);
+  $('#rpEmpty').classList.toggle('hide', groups.length > 0);
+  const ISS = { fake: 'looks fake', mismatch: "number doesn't match", expired: 'expired or tampered', unregistered: 'not registered' };
+  for (const g of groups) {
+    const li = document.createElement('li'); li.className = 'al';
+    const h = document.createElement('strong'); h.textContent = g.product || g.number; li.appendChild(h);
+    const m = document.createElement('div'); m.className = 'meta';
+    m.textContent = [`${g.count} report${g.count > 1 ? 's' : ''}`, g.number && g.product ? g.number : '', [...g.issues].map(i => ISS[i] || i).join(', '), g.places.size ? 'seen in ' + [...g.places].slice(0, 3).join(', ') : '', g.latest ? 'latest ' + new Date(g.latest).toLocaleDateString('en-GB') : ''].filter(Boolean).join(' · ');
+    li.appendChild(m); ul.appendChild(li);
+  }
+}
+function communityNotes(label) {
+  const c = document.body.dataset.country || 'ng';
+  const item = { country: c, product: label.name || '', number: /\d/.test(label.nrn || '') ? label.nrn : '' };
+  if (!item.product && !item.number) return null;
+  const hits = L.reportsFor(item, reports);
+  if (!hits.length) return null;
+  const last = Math.max(...hits.map(h => h.t || 0));
+  return `${hits.length} ${hits.length > 1 ? 'people' : 'person'} using this app reported a product like this as suspect, most recently on ${new Date(last).toLocaleDateString('en-GB')}. See the reports section below.`;
+}
+$('#rpOpen').addEventListener('click', () => {
+  const f = $('#rpForm'); f.classList.toggle('hide');
+  if (!f.classList.contains('hide')) {
+    if (lastLabel) { if (!$('#rpProduct').value) $('#rpProduct').value = lastLabel.name || ''; if (!$('#rpNumber').value && /\d/.test(lastLabel.nrn || '')) $('#rpNumber').value = lastLabel.nrn; }
+    $('#rpProduct').focus();
+  }
+});
+$('#rpForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = $('#rpMsg'); msg.className = 'msg';
+  const product = $('#rpProduct').value.trim().slice(0, 120), number = $('#rpNumber').value.trim().slice(0, 40);
+  const issue = (document.querySelector('input[name=rpIssue]:checked') || {}).value || '';
+  const place = $('#rpPlace').value.trim().slice(0, 60), note = $('#rpNote').value.trim().slice(0, 240);
+  if (!product && !number) { msg.className = 'msg err'; msg.textContent = 'Enter the product or its number.'; return; }
+  if (!issue) { msg.className = 'msg err'; msg.textContent = 'Choose what is wrong with it.'; return; }
+  if (!db) { msg.className = 'msg err'; msg.textContent = 'Reports need the Claude version of this app.'; return; }
+  const t = Date.now(), id = t + '-' + Math.random().toString(36).slice(2, 8);
+  $('#rpSend').disabled = true;
+  try {
+    await db.doc('reports/' + id).set({ country: document.body.dataset.country || 'ng', product, number, issue, place, note, t, author: uid || '' });
+    reports.unshift({ country: document.body.dataset.country || 'ng', product, number, issue, place, note, t });
+    renderReports();
+    for (const id of ['#rpProduct', '#rpNumber', '#rpPlace', '#rpNote']) $(id).value = '';
+    const ch = document.querySelector('input[name=rpIssue]:checked'); if (ch) ch.checked = false;
+    $('#rpForm').classList.add('hide');
+    $('#rpDone').classList.remove('hide');
+  } catch { msg.className = 'msg err'; msg.textContent = 'Your report could not be saved. You may only have view access to this app.'; }
+  finally { $('#rpSend').disabled = false; }
+});
+
 function hideScan() { if (window.App) App.noScan = true; $('#scanLbl').classList.add('hide'); for (const l of document.querySelectorAll('.zscan')) l.classList.add('hide'); }
 window.App = { render, shrink, canImages, decodeQR, sample: () => sample, setLast: (l, r) => { lastLabel = l; lastReg = r; } };
 const HERO_NG = "Check a product's NAFDAC registration, its SON certification marks, a phone's NCC approval, or whether a pharmacy is licensed.";
@@ -877,6 +969,7 @@ function setCountry(c) {
   $('#heroP').textContent = c === 'ng' ? HERO_NG : Countries.list[c].hero;
   if (c !== 'ng') Countries.build(c);
   if (!$('#alSec').classList.contains('hide')) loadAlerts(false);
+  renderReports(); $('#rpDone').classList.add('hide');
   $('#result').classList.add('hide');
   try { localStorage.setItem('pc-country', c); } catch {}
 }
@@ -896,6 +989,7 @@ try { const c = localStorage.getItem('pc-country'); if (c && c !== 'ng') setCoun
     const [d, u] = await Promise.all([C.use('db'), C.use('user')]);
     db = d; if (u) uid = await u.id();
     loadHist(); lookCache(L.normNRN($('#nrn').value)); loadAlerts(false);
+    if (db) { $('#rpSec').classList.remove('hide'); loadReports(); }
   } catch {}
 })();
 }

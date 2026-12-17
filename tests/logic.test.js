@@ -111,3 +111,14 @@ a.equal(al.length,2);a.equal(al[0].title.startsWith('Fake'),true);a.equal(al[1].
 a.equal(L.fresh('2026-12-15T10:00:00Z',Date.parse('2026-12-15T20:00:00Z'),24),true);
 a.equal(L.fresh('2026-12-13T10:00:00Z',Date.parse('2026-12-15T20:00:00Z'),24),false);
 console.log('alert tests pass');
+const R=[{country:'ng',product:'Emzor Paracetamol 500mg',number:'04-1234',issue:'fake',place:'Idumota',t:3},
+ {country:'ng',product:'Emzor paracetamol tablets 500mg',number:'04 1234',issue:'fake',place:'Onitsha',t:5},
+ {country:'ng',product:'Emzor Paracetamol',number:'',issue:'expired',t:4},
+ {country:'za',product:'Emzor Paracetamol',number:'04-1234',issue:'fake',t:6},
+ {country:'ng',product:'Voltic water',issue:'unregistered',t:1}];
+const gr=L.groupReports(R);
+a.equal(gr.filter(g=>g.country==='ng').length,2);a.equal(gr[0].count,3);a.equal(gr[0].places.size,2);
+a.equal(L.reportsFor({country:'ng',product:'Emzor Paracetamol 500mg Tablets',number:'04-1234'},R).length,3);
+a.equal(L.reportsFor({country:'ng',product:'Emzor Paracetamol 500mg Tablets',number:''},R).length,3);
+a.equal(L.reportsFor({country:'ng',product:'Bigi Cola'},R).length,0);
+console.log('report tests pass');

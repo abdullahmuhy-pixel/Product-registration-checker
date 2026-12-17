@@ -169,6 +169,29 @@
   }
   const fresh = (iso, now, hours) => { const t = Date.parse(iso || ''); return !isNaN(t) && (now - t) < hours * 3600e3; };
 
+  // ---------- Community reports ----------
+  // A report: {country, product, number, issue, place, t}. Groups reports about the same product.
+  function sameProduct(a, b) {
+    const k = x => normId(x).replace(/[-\/.]/g, '');
+    const na = k(a.number), nb = k(b.number);
+    if (na && nb) return na === nb;
+    const s = nameScore(a.product, b.product);
+    return s !== null && s >= 0.67;
+  }
+  function groupReports(reports) {
+    const groups = [];
+    for (const r of (reports || []).slice().sort((x, y) => (y.t || 0) - (x.t || 0))) {
+      if (!r || !(r.product || r.number)) continue;
+      const g = groups.find(g => g.country === r.country && sameProduct(g, r));
+      if (g) { g.count++; g.issues.add(r.issue); if (r.place) g.places.add(r.place); if (!g.number && r.number) g.number = r.number; }
+      else groups.push({ country: r.country, product: r.product, number: r.number || '', count: 1, latest: r.t || 0, issues: new Set([r.issue]), places: new Set(r.place ? [r.place] : []) });
+    }
+    return groups.sort((a, b) => b.count - a.count || b.latest - a.latest);
+  }
+  function reportsFor(item, reports) {
+    return (reports || []).filter(r => r && r.country === item.country && (r.product || r.number) && sameProduct({ product: item.product, number: item.number }, r));
+  }
+
   // ---------- Barcodes (GTIN-8/12/13/14) ----------
   function gtinValid(d) {
     if (!/^\d{8}$|^\d{12,14}$/.test(d)) return false;
@@ -429,6 +452,6 @@
       msg: typeName ? `${typeName}, registered in ${y}. Now check it on CIPC.` : `Registered in ${y}, entity type code ${type}. Now check it on CIPC.` };
   }
 
-  root.NafLogic = { normNRN, formatCheck, nameScore, statusClass, parseDate, compare, regulatorFor, qrInfo, sonCheck, luhnOk, imeiCheck, nccCheck, normCAC, cacCheck, addrScore, pcnCheck, normId, registerCheck, cipcParse, qrCheckFor, gtinValid, gs1Country, barcodeCheck, matchAlerts, fresh };
+  root.NafLogic = { normNRN, formatCheck, nameScore, statusClass, parseDate, compare, regulatorFor, qrInfo, sonCheck, luhnOk, imeiCheck, nccCheck, normCAC, cacCheck, addrScore, pcnCheck, normId, registerCheck, cipcParse, qrCheckFor, gtinValid, gs1Country, barcodeCheck, matchAlerts, fresh, groupReports, reportsFor };
   if (typeof module !== 'undefined') module.exports = root.NafLogic;
 })(typeof window !== 'undefined' ? window : globalThis);
